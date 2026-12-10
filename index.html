@@ -268,6 +268,25 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
 #e_addop,#e_addhu,#e_addpt{min-height:0;min-width:0;width:auto;padding:3px 9px;font-size:12px;font-weight:600;border-radius:7px;border-color:var(--ink)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.lay{grid-template-columns:20px 30px minmax(0,1fr) 78px 36px}.sw{width:30px;height:30px}table{font-size:13px}th,td{padding:6px 5px}.months button{font-size:12px}.months b{display:none}}
+.m0intro h2{margin:0 0 4px}
+.m0cfg{margin:14px 0 18px}
+.m0grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.m0col{border:1.5px solid var(--line);border-radius:14px;padding:16px}
+.m0col h3{margin:0 0 10px}
+.m0tpl{margin-bottom:10px}
+.m0tpl select{width:100%}
+.m0stack{display:grid;gap:6px;margin-bottom:10px}
+.m0lay{display:grid;grid-template-columns:34px minmax(0,1fr) 92px auto;gap:6px;align-items:center;padding:6px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.m0lay select{padding:6px 8px;min-height:38px;font-size:14px}
+.m0lay .btns{gap:2px;flex-wrap:nowrap}
+.m0res{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.m0res .k{flex:1 1 150px}
+.m0notes{flex:1 1 100%;font-size:14px;margin-top:2px}
+.m0notes ul{margin:6px 0 0 1.2em;padding:0}
+.m0notes li{margin:2px 0}
+.m0compare{margin-top:22px;padding:16px;border:1.5px solid var(--line);border-radius:14px;background:var(--pan)}
+@media(max-width:800px){.m0grid{grid-template-columns:1fr}}
+@media(max-width:600px){.m0lay{grid-template-columns:28px minmax(0,1fr) 80px auto}}
 </style>
 </head>
 <body>
@@ -278,8 +297,45 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
   </div>
 </div></header>
 <nav class="tabs" aria-label="Secciones"><div class="wrap scroll">
-  <a href="#proyecto">1 · Proyecto</a><a href="#edificio">2 · Edificio</a><a href="#cerramiento">3 · Cerramiento</a><a href="#puentes">Puentes térmicos</a><a href="#terreno">Terreno</a><a href="#catalogo">Catálogo</a><a href="#ficha">Memoria DB-HE</a><a href="#pendiente">Pendiente</a><a href="#validacion">Validación</a>
+  <a href="#modulo0">0 · Comparador</a><a href="#proyecto">1 · Proyecto</a><a href="#edificio">2 · Edificio</a><a href="#cerramiento">3 · Cerramiento</a><a href="#puentes">Puentes térmicos</a><a href="#terreno">Terreno</a><a href="#catalogo">Catálogo</a><a href="#ficha">Memoria DB-HE</a><a href="#pendiente">Pendiente</a><a href="#validacion">Validación</a>
 </div></nav>
+
+<div data-view="modulo0" hidden>
+<main class="band"><div class="wrap">
+  <section class="m0intro">
+    <h2>Comparador simple: antes y después de la reforma</h2>
+    <p class="sm mut">Compara un cerramiento (fachada, cubierta o suelo) en su estado actual y con la reforma prevista: transmitancia, si cumple la normativa y si hay riesgo de condensación. Para una primera valoración rápida, sin necesidad de conocimientos técnicos. El <a href="#cerramiento">módulo 3 · Cerramiento</a> permite un análisis completo.</p>
+  </section>
+  <div class="form m0cfg" style="grid-template-columns:repeat(4,minmax(140px,1fr))">
+    <label>Tipo de cerramiento<select id="m0tipo"></select></label>
+    <label>Provincia<select id="m0prov"></select></label>
+    <label>Altitud (m)<input id="m0alt" type="number" min="0" max="3500" step="10"></label>
+    <label>Humedad interior<select id="m0hig">
+      <option value="3">Normal · vivienda, oficina</option>
+      <option value="4">Alta · cocinas, gimnasios</option>
+      <option value="5">Muy alta · piscinas, lavanderías</option>
+    </select></label>
+  </div>
+  <div class="m0grid">
+    <div class="m0col" data-side="a">
+      <h3>Estado actual</h3>
+      <div class="m0tpl"><select id="m0tpl_a"><option value="">Cargar plantilla…</option></select></div>
+      <div class="m0stack" id="m0stack_a"></div>
+      <div class="btns"><button id="m0add_a">+ Añadir capa</button></div>
+      <div class="m0res" id="m0res_a"></div>
+    </div>
+    <div class="m0col" data-side="b">
+      <h3>Estado reformado</h3>
+      <div class="m0tpl"><select id="m0tpl_b"><option value="">Cargar plantilla…</option></select></div>
+      <div class="btns" style="margin-bottom:10px"><button id="m0copy">↩ Partir del estado actual</button><button id="m0insul" class="pri">+ Añadir aislamiento</button></div>
+      <div class="m0stack" id="m0stack_b"></div>
+      <div class="btns"><button id="m0add_b">+ Añadir capa</button></div>
+      <div class="m0res" id="m0res_b"></div>
+    </div>
+  </div>
+  <div class="m0compare" id="m0compare"></div>
+</div></main>
+</div>
 
 <div data-view="proyecto" hidden>
 <section class="band pv"><div class="wrap">
@@ -2649,6 +2705,105 @@ function render(light,noStack){
   window.claude?.hot?.snapshot?.(()=>S);
 }
 
+// ===== Módulo 0: comparador simple (estado actual vs. reformado) =====
+// Pensado para un uso no experto: plantillas de partida, pocos controles,
+// y un veredicto en lenguaje llano (cumple/no cumple, condensa sí/no, avisos).
+const BASES={
+ muro:[
+  {id:'b-1pie',name:'Fachada de 1 pie de ladrillo macizo, sin aislar',layers:[{id:'mce',d:15},{id:'lp',d:240},{id:'yes',d:15}]},
+  {id:'b-camara',name:'Dos hojas de ladrillo con cámara sin aislar',layers:[{id:'mce',d:15},{id:'lp',d:115},{id:'cam',d:50},{id:'lhd',d:70},{id:'yes',d:15}]},
+  {id:'b-horm',name:'Muro de hormigón armado sin aislar',layers:[{id:'mce',d:15},{id:'ha',d:200},{id:'yes',d:15}]}
+ ],
+ cub:[
+  {id:'b-plana',name:'Cubierta plana sin aislar',layers:[{id:'gra',d:50},{id:'bit',d:4},{id:'pe',d:.2},{id:'hl',d:100},{id:'fu',d:250},{id:'yes',d:15}]},
+  {id:'b-teja',name:'Cubierta inclinada de teja sin aislar',layers:[{id:'teja',d:15},{id:'cav',d:40},{id:'mtr',d:.5},{id:'wfs',d:35},{id:'pyl',d:12.5}]}
+ ],
+ suelo:[
+  {id:'b-volad',name:'Forjado sobre exterior sin aislar',layers:[{id:'fu',d:250},{id:'hl',d:50},{id:'cer',d:10}]}
+ ]
+};
+function m0AddInsul(layers,tipo){const L=JSON.parse(JSON.stringify(layers));
+  if(tipo==='cub'){const bi=L.findIndex(l=>l.id==='bit');if(bi>=0)L.splice(bi,0,{id:'xps',d:100});else L.splice(Math.max(0,L.length-1),0,{id:'mw',d:180})}
+  else{L.unshift({id:'eps',d:80});L.unshift({id:'sat',d:6})}
+  return L}
+function m0ToLayers(layers){return layers.map(l=>({m:MATS[l.id]||MATS.mw,d:+l.d||0,m2:l.id2&&MATS[l.id2]?MATS[l.id2]:null,f:l.id2?(+l.f||0):0,e1:l.e1,e2:l.e2,av:l.av,dmax:+l.dmax||0}))}
+function m0Calc(cfg,layers){return analyze(m0ToLayers(layers),{tipo:cfg.tipo,clim:clima(cfg.prov,cfg.alt),hig:+cfg.hig})}
+function m0CondPill(r){if(r.res.status==='acumula')return{t:'Sí',c:'bad'};if(r.res.status==='evapora')return{t:'Leve (se seca sola)',c:'warn'};if(r.fRsi<r.frmin)return{t:'Riesgo de moho',c:'warn'};return{t:'No',c:'ok'}}
+function m0Notes(r){const out=[];
+  if(r.U>r.ulim)out.push(`La transmitancia (${nf(r.U,2)} W/m²K) supera el límite admitido en esta zona climática (${nf(r.ulim,2)} W/m²K). Hace falta más aislamiento.`);
+  if(r.res.status==='acumula')out.push(`La humedad se acumula dentro del cerramiento año tras año (${nf(r.res.end,0)} g/m² al cerrarse el ciclo anual). Conviene cambiar el orden de las capas o añadir un freno de vapor por el lado interior.`);
+  else if(r.res.status==='evapora')out.push(`Condensa algo en invierno pero se seca en verano (máx. ${nf(r.res.maxMa,0)} g/m²). La normativa lo admite, aunque conviene vigilarlo si hay madera o tableros de madera cerca.`);
+  if(r.fRsi<r.frmin)out.push('Riesgo de moho en la cara interior en los puntos más fríos (esquinas, detrás de muebles o cortinas).');
+  const ratio=r.sdExt>0?r.sdInt/r.sdExt:Infinity;
+  if(r.iIns>=0&&ratio<1)out.push('El acabado exterior es más cerrado al paso del vapor que el interior: esto puede favorecer la condensación. Conviene que el exterior sea más transpirable que el interior.');
+  if(r.wood&&r.wood.some(w=>w.max>=20))out.push('Alguna capa de madera podría superar el 20 % de humedad de equilibrio en invierno: conviene revisar la posición del aislamiento respecto a la madera.');
+  if(!out.length)out.push('No se detectan problemas relevantes con esta composición.');
+  return out}
+function m0DefaultCfg(){return{tipo:S.tipo&&TIPOS[S.tipo]?S.tipo:'muro',prov:S.prov||'Madrid',alt:Number.isFinite(+S.alt)?+S.alt:PROV[S.prov||'Madrid'][1],hig:S.hig||'3'}}
+function m0Init(){if(S.m0&&S.m0.a&&S.m0.b&&S.m0.cfg)return;
+  const cfg=m0DefaultCfg();const base=BASES[cfg.tipo][0];
+  S.m0={cfg,a:{layers:JSON.parse(JSON.stringify(base.layers))},b:{layers:m0AddInsul(base.layers,cfg.tipo)}}}
+function m0TplOptions(tipo){return '<option value="">Cargar plantilla…</option>'+
+  `<optgroup label="Sin aislar (estado actual típico)">${BASES[tipo].map(b=>`<option value="base:${b.id}">${esc(b.name)}</option>`).join('')}</optgroup>`+
+  `<optgroup label="Solución mejorada (catálogo)">${CATALOG.filter(c=>c.tipo===tipo).map(c=>`<option value="cat:${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>`}
+function m0StackHTML(side){const st=S.m0[side];
+  return st.layers.map((l,i)=>{const m=MATS[l.id]||MATS.mw;
+    return `<div class="m0lay" data-i="${i}">
+      <span class="sw" style="background:${HC[m.h]||'#ddd'}">${i+1}</span>
+      <select data-k="id" aria-label="Material capa ${i+1}">${matOptions(l.id)}</select>
+      <span class="dmm"><input data-k="d" type="number" inputmode="decimal" min="0" step="${m.t==='s'?0.1:5}" value="${l.d}" aria-label="Espesor capa ${i+1}"><span>mm</span></span>
+      <span class="btns">
+        <button class="ic" data-a="up" ${i===0?'disabled':''} title="Hacia el exterior" aria-label="Subir">↑</button>
+        <button class="ic" data-a="dn" ${i===st.layers.length-1?'disabled':''} title="Hacia el interior" aria-label="Bajar">↓</button>
+        <button class="ic" data-a="del" title="Quitar capa" aria-label="Quitar capa ${i+1}">✕</button>
+      </span></div>`}).join('')}
+function m0CardHTML(side){const cfg=S.m0.cfg,st=S.m0[side];
+  let r;try{r=m0Calc(cfg,st.layers)}catch(e){return{r:null,html:'<div class="empty">Añade al menos una capa para calcular.</div>'}}
+  const pill=m0CondPill(r),notes=m0Notes(r);
+  return{r,html:
+   `<div class="k ${r.uok?'ok':'bad'}"><div class="l">Transmitancia U</div><div class="v">${nf(r.U,3)}<small>W/m²K</small></div><div class="s"><span class="dot"></span>${r.uok?'Cumple':'No cumple'} · límite ${nf(r.ulim,2)} (zona ${esc(r.zonaFull)})</div></div>`+
+   `<div class="k ${pill.c}"><div class="l">Condensación</div><div class="v" style="font-size:19px">${esc(pill.t)}</div><div class="s"><span class="dot"></span>fRsi ${nf(r.fRsi,2)} · mín. ${nf(r.frmin,2)}</div></div>`+
+   `<div class="m0notes"><b>Algo a tener en cuenta:</b><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`}}
+function m0Compare(ra,rb){if(!ra||!rb)return'';
+  const dU=ra.U-rb.U,pct=ra.U>0?dU/ra.U*100:0;
+  const ca=m0CondPill(ra).t,cb=m0CondPill(rb).t;
+  let s='<div class="verdict">';
+  if(dU>.001)s+=`Con la reforma, la transmitancia baja de <b>${nf(ra.U,3)}</b> a <b>${nf(rb.U,3)} W/m²K</b> — una mejora del <b>${nf(pct,0)} %</b>.`;
+  else if(dU<-.001)s+=`Con los cambios propuestos, la transmitancia empeora: de ${nf(ra.U,3)} a ${nf(rb.U,3)} W/m²K.`;
+  else s+='La transmitancia no cambia entre los dos estados.';
+  s+='</div>';
+  if(ca!==cb)s+=`<p class="sm">El riesgo de condensación pasa de <b>${esc(ca)}</b> a <b>${esc(cb)}</b>.</p>`;
+  if(!ra.uok&&rb.uok)s+='<p class="sm" style="color:var(--ok)">La reforma hace que el cerramiento pase de no cumplir a cumplir el CTE DB-HE.</p>';
+  else if(!rb.uok)s+='<p class="sm" style="color:var(--bad)">El estado reformado sigue sin cumplir el límite normativo: habría que aumentar más el aislamiento.</p>';
+  return s}
+function m0(){m0Init();const cfg=S.m0.cfg;
+  $('#m0tipo').innerHTML=Object.entries(TIPOS).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');$('#m0tipo').value=cfg.tipo;
+  $('#m0prov').innerHTML=Object.keys(PROV).sort((a,b)=>a.localeCompare(b,'es')).map(k=>`<option>${esc(k)}</option>`).join('');$('#m0prov').value=cfg.prov;
+  if(document.activeElement!==$('#m0alt'))$('#m0alt').value=Math.round(cfg.alt);
+  $('#m0hig').value=String(cfg.hig);
+  $('#m0tpl_a').innerHTML=m0TplOptions(cfg.tipo);$('#m0tpl_b').innerHTML=m0TplOptions(cfg.tipo);
+  $('#m0stack_a').innerHTML=m0StackHTML('a');$('#m0stack_b').innerHTML=m0StackHTML('b');
+  const A=m0CardHTML('a'),B=m0CardHTML('b');
+  $('#m0res_a').innerHTML=A.html;$('#m0res_b').innerHTML=B.html;
+  $('#m0compare').innerHTML=m0Compare(A.r,B.r);
+  store.set('mc.state',S)}
+function m0Commit(){store.set('mc.state',S);m0()}
+$('#m0tipo').addEventListener('change',e=>{S.m0.cfg.tipo=e.target.value;const base=BASES[S.m0.cfg.tipo][0];S.m0.a.layers=JSON.parse(JSON.stringify(base.layers));S.m0.b.layers=m0AddInsul(base.layers,S.m0.cfg.tipo);m0Commit()});
+$('#m0prov').addEventListener('change',e=>{S.m0.cfg.prov=e.target.value;S.m0.cfg.alt=PROV[S.m0.cfg.prov][1];m0Commit()});
+$('#m0alt').addEventListener('change',e=>{S.m0.cfg.alt=Math.max(0,Math.min(3500,+e.target.value||0));m0Commit()});
+$('#m0hig').addEventListener('change',e=>{S.m0.cfg.hig=e.target.value;m0Commit()});
+['a','b'].forEach(side=>{
+  $('#m0tpl_'+side).addEventListener('change',e=>{const v=e.target.value;if(!v)return;const[kind,id]=v.split(':');
+    if(kind==='base'){const b=BASES[S.m0.cfg.tipo].find(x=>x.id===id);if(b)S.m0[side].layers=JSON.parse(JSON.stringify(b.layers))}
+    else{const c=CATALOG.find(x=>x.id===id);if(c)S.m0[side].layers=JSON.parse(JSON.stringify(c.layers))}
+    e.target.value='';m0Commit()});
+  $('#m0add_'+side).addEventListener('click',()=>{S.m0[side].layers.push({id:'mw',d:MATS.mw.d});m0Commit()});
+  $('#m0stack_'+side).addEventListener('click',e=>{const row=e.target.closest('.m0lay');const a=e.target.closest('[data-a]')?.dataset.a;if(!row||!a)return;const i=+row.dataset.i,L=S.m0[side].layers;
+    if(a==='del')L.splice(i,1);if(a==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];if(a==='dn'&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];m0Commit()});
+  $('#m0stack_'+side).addEventListener('change',e=>{const row=e.target.closest('.m0lay');const k=e.target.dataset.k;if(!row||!k)return;const i=+row.dataset.i,l=S.m0[side].layers[i];
+    if(k==='id')l.id=e.target.value;else if(k==='d')l.d=Math.max(0,+e.target.value||0);m0Commit()})});
+$('#m0copy').addEventListener('click',()=>{S.m0.b.layers=JSON.parse(JSON.stringify(S.m0.a.layers));m0Commit();toast('Reformado partido del estado actual')});
+$('#m0insul').addEventListener('click',()=>{S.m0.b.layers=m0AddInsul(S.m0.b.layers,S.m0.cfg.tipo);m0Commit();toast('Aislamiento añadido')});
 // ===== Humedad de la madera y secado =====
 const emcCol=v=>v>=20?'color-mix(in srgb,var(--bad) 55%,#fff)':v>=18?'color-mix(in srgb,var(--warn) 45%,#fff)':v>=15?'#f3e7c4':'#e3efe3';
 function woodUI(){const w=R.wood;
@@ -2669,13 +2824,13 @@ function dryUI(){const AR=R.AR;const opts=AR.map((r,k)=>r.m.t==='m'?`<option val
 ['dk','dw','dm'].forEach(id=>$('#'+id).addEventListener('change',e=>{S.dry[{dk:'k',dw:'w',dm:'mo'}[id]]=+e.target.value;store.set('mc.state',S);dryUI()}));
 
 // ===== Navegación =====
-const VIEWS=['proyecto','cerramiento','puentes','terreno','edificio','catalogo','ficha','pendiente','validacion'];let cur='cerramiento';
+const VIEWS=['modulo0','proyecto','cerramiento','puentes','terreno','edificio','catalogo','ficha','pendiente','validacion'];let cur='cerramiento';
 function route(){if(location.hash==='#v3d'){S.vis='3d';history.replaceState(null,'','#cerramiento')}const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):(S.seenP?'cerramiento':'proyecto');if(v==='proyecto'&&!S.seenP){S.seenP=1;store.set('mc.state',S)}cur=v;
   document.querySelectorAll('[data-view]').forEach(e=>e.hidden=e.dataset.view!==v);
   document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));
   if(v==='cerramiento'){setVis(S.vis||'2d');drawGl();drawWave();fireUI();acuUI()}else renderView()}
 const views=[{on:()=>{if(cur!=='cerramiento')renderView()}}];
-function renderView(){if(cur==='proyecto')proyecto();if(cur==='puentes')puentes();if(cur==='terreno')terreno();if(cur==='edificio')edificio();if(cur==='catalogo')catalogo();if(cur==='ficha')ficha();if(cur==='pendiente')pendiente();if(cur==='validacion')validacion()}
+function renderView(){if(cur==='modulo0')m0();if(cur==='proyecto')proyecto();if(cur==='puentes')puentes();if(cur==='terreno')terreno();if(cur==='edificio')edificio();if(cur==='catalogo')catalogo();if(cur==='ficha')ficha();if(cur==='pendiente')pendiente();if(cur==='validacion')validacion()}
 window.addEventListener('hashchange',()=>{route();window.scrollTo({top:0})});
 
 // ===== Puentes térmicos =====
