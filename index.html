@@ -1921,6 +1921,10 @@ const LIB=[
 {id:'mce',g:'pla',n:'Mortero de cemento',l:1.30,r:1900,c:1000,mu:10,cost:150,gwp:300,h:'mort',d:15},
 {id:'yes',g:'pla',n:'Enlucido de yeso',l:.57,r:1150,c:1000,mu:6,cost:150,gwp:170,h:'mort',d:15},
 {id:'cer',g:'pla',n:'Baldosa cerámica',l:1.0,r:2000,c:800,mu:30,cost:2500,gwp:1600,h:'mort',d:10},
+{id:'trz',g:'pla',n:'Pavimento de terrazo',l:1.30,r:2000,c:1000,mu:30,cost:1200,gwp:950,h:'mort',d:20},
+{id:'spc',g:'pla',n:'Pavimento SPC (vinílico rígido)',l:.23,r:1900,c:1000,mu:1000,cost:5000,gwp:900,h:'board',d:5},
+{id:'lmn',g:'pla',n:'Suelo laminado',l:.17,r:850,c:1700,mu:50,cost:1800,gwp:260,h:'wood',d:8},
+{id:'vny',g:'pla',n:'Pavimento vinílico (PVC)',l:.19,r:1300,c:1200,mu:3000,cost:4500,gwp:700,h:'board',d:2.5},
 {id:'teja',g:'pla',n:'Teja cerámica',l:1.0,r:2000,c:800,mu:30,cost:1800,gwp:1000,h:'brick',d:15},
 ['fab','Fábricas y hormigón'],
 {id:'lmz',g:'fab',n:'Ladrillo macizo',l:.87,r:1920,c:1000,mu:10,cost:260,gwp:300,h:'brick',d:115},
@@ -2804,32 +2808,58 @@ function m0CardHTML(side){const cfg=S.m0.cfg,st=S.m0[side];
    `<div class="k ${pill.c}"><div class="l">Condensación</div><div class="v" style="font-size:19px">${esc(pill.t)}</div><div class="s"><span class="dot"></span>fRsi ${nf(r.fRsi,2)} · mín. ${nf(r.frmin,2)}</div></div>`+
    `<div class="m0notes"><b>Algo a tener en cuenta:</b><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`}}
 // ---- sección con temperatura y condensación (versión simple de drawSec, sin selección ni edición)
-function m0SecSVG(r,mo,W,H){
-  const P=r.prof[mo],nar=W<420;const ml=nar?38:58,mr=nar?38:58,mt=26,mb=26;const rows=r.rows;
-  const ws=widths(rows,W-ml-mr,nar?6:9);const xs=[ml];ws.forEach((w,i)=>xs.push(xs[i]+w));
+// Para tipo==='suelo' (forjado horizontal, p.ej. sobre el terreno o sobre exterior), las capas se
+// dibujan apiladas de abajo (exterior) a arriba (interior), como en una sección real de un suelo,
+// en vez de en columnas verticales (que es lo que tiene sentido para un muro).
+function m0SecSVG(r,mo,W,H,tipo){
+  const P=r.prof[mo];const rows=r.rows;
   const mres=r.res.months[mo];const pk=mres?mres.p:null;
-  const off=rows.findIndex(x=>x.on);const xi=k=>xs[off+k];
+  const off=rows.findIndex(x=>x.on);
   const tdew=pk?pk.map(dew):[];
   const all=[P.te,r.thi,...P.th,...tdew];let y0=Math.floor(Math.min(...all)/5)*5-2,y1=Math.ceil(Math.max(...all)/5)*5+1;
-  const Y=t=>mt+(H-mt-mb)*(1-(t-y0)/(y1-y0));
   let s=defs();
-  s+=`<rect x="0" y="${mt}" width="${ml}" height="${H-mt-mb}" fill="var(--pan)"/><rect x="${W-mr}" y="${mt}" width="${mr}" height="${H-mt-mb}" fill="var(--pan)"/>`;
-  for(let t=Math.ceil(y0/5)*5;t<=y1;t+=5)s+=`<line x1="0" x2="${W}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="4" y="${Y(t)-4}" font-size="11">${t}°</text>`;
-  rows.forEach((x,i)=>{const m=x.m,c=HC[m.h]||'#ddd',w=ws[i];
-    s+=`<g opacity="${x.on?1:.45}"><rect x="${xs[i]}" y="${mt}" width="${w}" height="${H-mt-mb}" fill="${c}"/>`+(PAT[m.h]?`<rect x="${xs[i]}" y="${mt}" width="${w}" height="${H-mt-mb}" fill="url(#p_${m.h})"/>`:'')+
-      (m.t==='s'?`<line x1="${xs[i]+w/2}" x2="${xs[i]+w/2}" y1="${mt}" y2="${H-mb}" stroke="${c}" stroke-width="${Math.min(4,w)}"/>`:'')+
-      `<rect x="${xs[i]}" y="${mt}" width="${w}" height="${H-mt-mb}" fill="transparent" stroke="#16181b" stroke-opacity=".35" stroke-width="1"/>`+
-      (w>=16?`<text x="${xs[i]+w/2}" y="${mt-9}" text-anchor="middle" font-size="11" font-weight="700">${i+1}</text>`:'')+'</g>'});
-  const tp=[[ml*.25,P.te]];if(off>0)tp.push([xs[0],P.te],[xs[off],P.te]);P.th.forEach((t,k)=>tp.push([xi(k),t]));tp.push([W-mr*.25,r.thi]);
-  s+=`<polyline points="${tp.map(([x,t])=>x+','+Y(t)).join(' ')}" fill="none" stroke="var(--hot)" stroke-width="2.5" stroke-linejoin="round"/>`;
-  if(pk){const dp=[[ml*.25,dew(P.pe)]];if(off>0)dp.push([xs[off],dew(P.pe)]);pk.forEach((p,k)=>dp.push([xi(k),dew(p)]));dp.push([W-mr*.25,dew(r.pi)]);
-    s+=`<polyline points="${dp.map(([x,t])=>x+','+Y(t)).join(' ')}" fill="none" stroke="var(--vap)" stroke-width="2" stroke-dasharray="6 4"/>`;
-    pk.forEach((p,k)=>{if(k>0&&k<pk.length-1&&P.ps[k]-p<1)s+=`<circle cx="${xi(k)}" cy="${Y(P.th[k])}" r="8" fill="var(--bad)" fill-opacity=".25" stroke="var(--bad)" stroke-width="2"/>`})}
-  s+=`<text x="${ml/2}" y="${H-8}" text-anchor="middle" font-weight="700" font-size="12">Ext.</text><text x="${W-mr/2}" y="${H-8}" text-anchor="middle" font-weight="700" font-size="12">Int.</text>`;
-  s+=`<text x="${ml/2}" y="${Y(P.te)-7}" text-anchor="middle" font-size="11">${nf(P.te,1)}°</text><text x="${W-mr/2}" y="${Y(r.thi)-7}" text-anchor="middle" font-size="11">20°</text>`;
+  if(tipo==='suelo'){
+    const narV=H<240,PV=narV?26:34,PH=28;
+    const hs=widths(rows,H-2*PV,narV?6:9);
+    const yBound=[H-PV];hs.forEach(h=>yBound.push(yBound[yBound.length-1]-h));
+    const yi=k=>yBound[off+k];
+    const X=t=>PH+(W-2*PH)*(t-y0)/(y1-y0);
+    s+=`<rect x="0" y="${H-PV}" width="${W}" height="${PV}" fill="var(--pan)"/><rect x="0" y="0" width="${W}" height="${PV}" fill="var(--pan)"/>`;
+    for(let t=Math.ceil(y0/5)*5;t<=y1;t+=5)s+=`<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${X(t)}" y="12" text-anchor="middle" font-size="10">${t}°</text>`;
+    rows.forEach((x,i)=>{const m=x.m,c=HC[m.h]||'#ddd',yT=yBound[i+1],h=hs[i];
+      s+=`<g opacity="${x.on?1:.45}"><rect x="${PH}" y="${yT}" width="${W-2*PH}" height="${h}" fill="${c}"/>`+(PAT[m.h]?`<rect x="${PH}" y="${yT}" width="${W-2*PH}" height="${h}" fill="url(#p_${m.h})"/>`:'')+
+        (m.t==='s'?`<line x1="${PH}" x2="${W-PH}" y1="${yT+h/2}" y2="${yT+h/2}" stroke="${c}" stroke-width="${Math.min(4,h)}"/>`:'')+
+        `<rect x="${PH}" y="${yT}" width="${W-2*PH}" height="${h}" fill="transparent" stroke="#16181b" stroke-opacity=".35" stroke-width="1"/>`+
+        (h>=14?`<text x="${PH-9}" y="${yT+h/2+4}" text-anchor="end" font-size="11" font-weight="700">${i+1}</text>`:'')+'</g>'});
+    const tp=[[X(P.te),H-PV*.25]];if(off>0)tp.push([X(P.te),yBound[0]],[X(P.te),yBound[off]]);P.th.forEach((t,k)=>tp.push([X(t),yi(k)]));tp.push([X(r.thi),PV*.25]);
+    s+=`<polyline points="${tp.map(([x,y])=>x+','+y).join(' ')}" fill="none" stroke="var(--hot)" stroke-width="2.5" stroke-linejoin="round"/>`;
+    if(pk){const dp=[[X(dew(P.pe)),H-PV*.25]];if(off>0)dp.push([X(dew(P.pe)),yBound[off]]);pk.forEach((p,k)=>dp.push([X(dew(p)),yi(k)]));dp.push([X(dew(r.pi)),PV*.25]);
+      s+=`<polyline points="${dp.map(([x,y])=>x+','+y).join(' ')}" fill="none" stroke="var(--vap)" stroke-width="2" stroke-dasharray="6 4"/>`;
+      pk.forEach((p,k)=>{if(k>0&&k<pk.length-1&&P.ps[k]-p<1)s+=`<circle cx="${X(P.th[k])}" cy="${yi(k)}" r="8" fill="var(--bad)" fill-opacity=".25" stroke="var(--bad)" stroke-width="2"/>`})}
+    s+=`<text x="${W/2}" y="${H-PV/2+4}" text-anchor="middle" font-weight="700" font-size="11">Ext. ${nf(P.te,1)}°</text><text x="${W/2}" y="${PV/2+4}" text-anchor="middle" font-weight="700" font-size="11">Int. 20°</text>`;
+  }else{
+    const nar=W<420;const ml=nar?38:58,mr=nar?38:58,mt=26,mb=26;
+    const ws=widths(rows,W-ml-mr,nar?6:9);const xs=[ml];ws.forEach((w,i)=>xs.push(xs[i]+w));
+    const xi=k=>xs[off+k];
+    const Y=t=>mt+(H-mt-mb)*(1-(t-y0)/(y1-y0));
+    s+=`<rect x="0" y="${mt}" width="${ml}" height="${H-mt-mb}" fill="var(--pan)"/><rect x="${W-mr}" y="${mt}" width="${mr}" height="${H-mt-mb}" fill="var(--pan)"/>`;
+    for(let t=Math.ceil(y0/5)*5;t<=y1;t+=5)s+=`<line x1="0" x2="${W}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="4" y="${Y(t)-4}" font-size="11">${t}°</text>`;
+    rows.forEach((x,i)=>{const m=x.m,c=HC[m.h]||'#ddd',w=ws[i];
+      s+=`<g opacity="${x.on?1:.45}"><rect x="${xs[i]}" y="${mt}" width="${w}" height="${H-mt-mb}" fill="${c}"/>`+(PAT[m.h]?`<rect x="${xs[i]}" y="${mt}" width="${w}" height="${H-mt-mb}" fill="url(#p_${m.h})"/>`:'')+
+        (m.t==='s'?`<line x1="${xs[i]+w/2}" x2="${xs[i]+w/2}" y1="${mt}" y2="${H-mb}" stroke="${c}" stroke-width="${Math.min(4,w)}"/>`:'')+
+        `<rect x="${xs[i]}" y="${mt}" width="${w}" height="${H-mt-mb}" fill="transparent" stroke="#16181b" stroke-opacity=".35" stroke-width="1"/>`+
+        (w>=16?`<text x="${xs[i]+w/2}" y="${mt-9}" text-anchor="middle" font-size="11" font-weight="700">${i+1}</text>`:'')+'</g>'});
+    const tp=[[ml*.25,P.te]];if(off>0)tp.push([xs[0],P.te],[xs[off],P.te]);P.th.forEach((t,k)=>tp.push([xi(k),t]));tp.push([W-mr*.25,r.thi]);
+    s+=`<polyline points="${tp.map(([x,t])=>x+','+Y(t)).join(' ')}" fill="none" stroke="var(--hot)" stroke-width="2.5" stroke-linejoin="round"/>`;
+    if(pk){const dp=[[ml*.25,dew(P.pe)]];if(off>0)dp.push([xs[off],dew(P.pe)]);pk.forEach((p,k)=>dp.push([xi(k),dew(p)]));dp.push([W-mr*.25,dew(r.pi)]);
+      s+=`<polyline points="${dp.map(([x,t])=>x+','+Y(t)).join(' ')}" fill="none" stroke="var(--vap)" stroke-width="2" stroke-dasharray="6 4"/>`;
+      pk.forEach((p,k)=>{if(k>0&&k<pk.length-1&&P.ps[k]-p<1)s+=`<circle cx="${xi(k)}" cy="${Y(P.th[k])}" r="8" fill="var(--bad)" fill-opacity=".25" stroke="var(--bad)" stroke-width="2"/>`})}
+    s+=`<text x="${ml/2}" y="${H-8}" text-anchor="middle" font-weight="700" font-size="12">Ext.</text><text x="${W-mr/2}" y="${H-8}" text-anchor="middle" font-weight="700" font-size="12">Int.</text>`;
+    s+=`<text x="${ml/2}" y="${Y(P.te)-7}" text-anchor="middle" font-size="11">${nf(P.te,1)}°</text><text x="${W-mr/2}" y="${Y(r.thi)-7}" text-anchor="middle" font-size="11">20°</text>`;
+  }
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Sección con perfil de temperaturas en ${esc(MES[mo])}">${s}</svg>`}
 function m0DrawSec(side,r,mo){const box=$('#m0sec_'+side);if(!box||!r)return;const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;
-  box.innerHTML=m0SecSVG(r,mo,W,H)}
+  box.innerHTML=m0SecSVG(r,mo,W,H,S.m0.cfg.tipo)}
 const m0roS=new ResizeObserver(()=>{if(cur==='modulo0'&&S.m0)['a','b'].forEach(side=>m0DrawSec(side,m0Calc(S.m0.cfg,S.m0[side].layers),S.m0.cfg.mo))});
 function m0Compare(ra,rb){if(!ra||!rb)return'';
   const dU=ra.U-rb.U,pct=ra.U>0?dU/ra.U*100:0;
@@ -2894,7 +2924,7 @@ function m0SheetSide(side,title){const cfg=S.m0.cfg,st=S.m0[side];
   return `<div style="width:100%;max-width:100%;box-sizing:border-box;overflow-wrap:break-word;word-wrap:break-word">
     <h3 style="margin:0 0 6px;font-size:16px">${esc(title)}</h3>
     ${m0LayersTableHTML(st)}
-    <div style="height:190px;margin:10px 0">${r?m0SecSVG(r,cfg.mo,460,190):''}</div>
+    <div style="height:190px;margin:10px 0">${r?m0SecSVG(r,cfg.mo,460,190,cfg.tipo):''}</div>
     <div>${card.html}</div>
   </div>`}
 function m0SheetHTML(){const cfg=S.m0.cfg;
