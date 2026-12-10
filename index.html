@@ -270,9 +270,11 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.lay{grid-template-columns:20px 30px minmax(0,1fr) 78px 36px}.sw{width:30px;height:30px}table{font-size:13px}th,td{padding:6px 5px}.months button{font-size:12px}.months b{display:none}}
 .m0intro h2{margin:0 0 4px}
 .m0cfg{margin:14px 0 18px}
-.m0grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
-.m0col{border:1.5px solid var(--line);border-radius:14px;padding:16px}
+.m0grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(7,auto);gap:20px;align-items:start}
+.m0col{display:grid;grid-template-rows:subgrid;grid-row:1/-1;border:1.5px solid var(--line);border-radius:14px;padding:16px}
 .m0col h3{margin:0 0 10px}
+.m0ctrls{margin-bottom:10px}
+.m0ctrls:empty{margin-bottom:0}
 .m0tpl{margin-bottom:10px}
 .m0tpl select{width:100%}
 .m0stack{display:grid;gap:6px;margin-bottom:10px}
@@ -286,7 +288,7 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
 .m0notes ul{margin:6px 0 0 1.2em;padding:0}
 .m0notes li{margin:2px 0}
 .m0compare{margin-top:22px;padding:16px;border:1.5px solid var(--line);border-radius:14px;background:var(--pan)}
-@media(max-width:800px){.m0grid{grid-template-columns:1fr}}
+@media(max-width:800px){.m0grid{grid-template-columns:1fr}.m0col{display:block;grid-template-rows:none;grid-row:auto}}
 @media(max-width:600px){.m0lay{grid-template-columns:28px minmax(0,1fr) 80px auto}}
 </style>
 </head>
@@ -323,6 +325,7 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
     <div class="m0col" data-side="a">
       <h3>Estado actual</h3>
       <div class="m0tpl"><select id="m0tpl_a"><option value="">Cargar plantilla…</option></select></div>
+      <div class="m0ctrls" aria-hidden="true"></div>
       <div class="m0stack" id="m0stack_a"></div>
       <div class="btns"><button id="m0add_a">+ Añadir capa</button></div>
       <div class="fig m0fig" id="m0sec_a" aria-label="Sección con temperatura y condensación del estado actual"></div>
@@ -331,8 +334,10 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
     <div class="m0col" data-side="b">
       <h3>Estado reformado</h3>
       <div class="m0tpl"><select id="m0tpl_b"><option value="">Cargar plantilla…</option></select></div>
-      <div class="btns" style="margin-bottom:10px"><button id="m0copy">↩ Partir del estado actual</button></div>
-      <div class="m0tpl" style="margin-bottom:10px"><select id="m0instype" aria-label="Tipo de mejora de aislamiento"></select><button id="m0insul" class="pri">+ Añadir aislamiento</button></div>
+      <div class="m0ctrls">
+        <div class="btns" style="margin-bottom:10px"><button id="m0copy">↩ Partir del estado actual</button></div>
+        <div class="m0tpl" style="margin-bottom:0"><select id="m0instype" aria-label="Tipo de mejora de aislamiento"></select><button id="m0insul" class="pri">+ Añadir aislamiento</button></div>
+      </div>
       <div class="m0stack" id="m0stack_b"></div>
       <div class="btns"><button id="m0add_b">+ Añadir capa</button></div>
       <div class="fig m0fig" id="m0sec_b" aria-label="Sección con temperatura y condensación del estado reformado"></div>
@@ -1918,6 +1923,7 @@ const LIB=[
 {id:'cer',g:'pla',n:'Baldosa cerámica',l:1.0,r:2000,c:800,mu:30,cost:2500,gwp:1600,h:'mort',d:10},
 {id:'teja',g:'pla',n:'Teja cerámica',l:1.0,r:2000,c:800,mu:30,cost:1800,gwp:1000,h:'brick',d:15},
 ['fab','Fábricas y hormigón'],
+{id:'lmz',g:'fab',n:'Ladrillo macizo',l:.87,r:1920,c:1000,mu:10,cost:260,gwp:300,h:'brick',d:115},
 {id:'lp',g:'fab',n:'Ladrillo perforado ½ pie',l:.55,r:1140,c:1000,mu:10,cost:220,gwp:250,h:'brick',d:115},
 {id:'lhd',g:'fab',n:'Ladrillo hueco doble',l:.44,r:930,c:1000,mu:10,cost:170,gwp:205,h:'brick',d:70},
 {id:'ha',g:'fab',n:'Hormigón armado',l:2.3,r:2400,c:1000,mu:80,cost:300,gwp:380,h:'conc',d:200},
@@ -2717,7 +2723,7 @@ function render(light,noStack){
 // y un veredicto en lenguaje llano (cumple/no cumple, condensa sí/no, avisos).
 const BASES={
  muro:[
-  {id:'b-1pie',name:'Fachada de 1 pie de ladrillo macizo, sin aislar',layers:[{id:'mce',d:15},{id:'lp',d:240},{id:'yes',d:15}]},
+  {id:'b-1pie',name:'Fachada de 1 pie de ladrillo macizo, sin aislar',layers:[{id:'mce',d:15},{id:'lmz',d:240},{id:'yes',d:15}]},
   {id:'b-camara',name:'Dos hojas de ladrillo con cámara sin aislar',layers:[{id:'mce',d:15},{id:'lp',d:115},{id:'cam',d:50},{id:'lhd',d:70},{id:'yes',d:15}]},
   {id:'b-horm',name:'Muro de hormigón armado sin aislar',layers:[{id:'mce',d:15},{id:'ha',d:200},{id:'yes',d:15}]}
  ],
@@ -2896,16 +2902,23 @@ function m0SheetHTML(){const cfg=S.m0.cfg;
   </div>`}
 function m0DocName(){const t=TIPOS[S.m0.cfg.tipo].n.split(' ')[0].split('/')[0];return `Comparador ${t} actual y reformado`.replace(/[^\wáéíóúñÁÉÍÓÚÑ -]/g,'').trim()}
 $('#m0pdf').addEventListener('click',async()=>{toast('Preparando el PDF…');
+  let host=null;
   try{
     if(!window.html2pdf)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
-    const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:1500px;background:#fff;padding:26px';
+    // Nota: un host "position:fixed;left:-10000px" (fuera del lienzo) hace que
+    // html2canvas capture un canvas en blanco. Se coloca en (0,0) con z-index
+    // negativo: queda fuera de la vista (tapado por el contenido normal de la
+    // página, que tiene z-index por defecto) pero dentro del espacio de
+    // coordenadas del documento, que es donde html2canvas sabe renderizar.
+    host=document.createElement('div');host.style.cssText='position:absolute;left:0;top:0;width:1500px;background:#fff;padding:26px;z-index:-1;pointer-events:none';
     host.innerHTML=m0SheetHTML();document.body.appendChild(host);
-    await new Promise(r=>setTimeout(r,60));
-    const wk=html2pdf().set({margin:[10,10,14,10],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['css','legacy']}}).from(host).toPdf();
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    await new Promise(r=>setTimeout(r,120));
+    const wk=html2pdf().set({margin:[10,10,14,10],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,backgroundColor:'#ffffff',windowWidth:1600,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['css','legacy']}}).from(host).toPdf();
     await wk.get('pdf').then(pdf=>{const n=pdf.internal.getNumberOfPages(),W=pdf.internal.pageSize.getWidth(),Hh=pdf.internal.pageSize.getHeight();for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(110);pdf.text('Comparador de cerramientos',10,Hh-6);pdf.text(`Página ${i} de ${n}`,W-10,Hh-6,{align:'right'})}});
-    const blob=await wk.outputPdf('blob');host.remove();
+    const blob=await wk.outputPdf('blob');host.remove();host=null;
     await saveFile(m0DocName()+'.pdf',blob,'application/pdf');toast('PDF descargado')
-  }catch(e){toast('No se pudo generar el PDF')}});
+  }catch(e){if(host)host.remove();console.error('m0 pdf export:',e);toast('No se pudo generar el PDF')}});
 // ===== Humedad de la madera y secado =====
 const emcCol=v=>v>=20?'color-mix(in srgb,var(--bad) 55%,#fff)':v>=18?'color-mix(in srgb,var(--warn) 45%,#fff)':v>=15?'#f3e7c4':'#e3efe3';
 function woodUI(){const w=R.wood;
