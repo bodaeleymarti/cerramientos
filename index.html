@@ -2885,40 +2885,70 @@ function m0LayersTableHTML(st){return `<table style="width:100%;border-collapse:
 function m0SheetSide(side,title){const cfg=S.m0.cfg,st=S.m0[side];
   let r;try{r=m0Calc(cfg,st.layers)}catch(e){r=null}
   const card=m0CardHTML(side);
-  return `<div style="flex:1 1 0;min-width:0">
+  // Nota: nada de display:flex, ni de tabla con dos celdas de alto variable,
+  // aquí dentro — html2canvas puede medir mal el alto de ambas (ver notas en
+  // m0SheetHTML) y hacer que el contenido de un lado se superponga con el
+  // otro cuando uno tiene más texto (p. ej. más avisos en "Algo a tener en
+  // cuenta") que el otro. Cada lado es un bloque normal, de ancho propio y
+  // con overflow-wrap para que el texto largo no se salga de su columna.
+  return `<div style="width:100%;max-width:100%;box-sizing:border-box;overflow-wrap:break-word;word-wrap:break-word">
     <h3 style="margin:0 0 6px;font-size:16px">${esc(title)}</h3>
     ${m0LayersTableHTML(st)}
-    <div style="height:220px;margin:10px 0">${r?m0SecSVG(r,cfg.mo,640,220):''}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px">${card.html}</div>
+    <div style="height:190px;margin:10px 0">${r?m0SecSVG(r,cfg.mo,460,190):''}</div>
+    <div>${card.html}</div>
   </div>`}
 function m0SheetHTML(){const cfg=S.m0.cfg;
   const A=m0CardHTML('a').r,B=m0CardHTML('b').r;
-  return `<div style="font-family:Archivo,Arial,sans-serif;color:#16181b;background:#fff">
+  // Ancho: nada de un ancho propio en px aquí. El contenedor interno de
+  // html2pdf ya se dimensiona al ancho útil de la página (p. ej. ~1047px en
+  // A4 apaisado con estos márgenes) — si esta hoja pide más ancho del que
+  // cabe (como ocurría antes, a 1500px fijos), la columna "reformado" queda
+  // cortada en vez de ajustarse: por eso todo aquí usa 100 % / proporciones.
+  // Las dos columnas van con "float", no con flex ni con una tabla de una
+  // sola fila: cuando un lado tiene más avisos que el otro (alto distinto),
+  // una tabla puede calcular mal el alto de la fila y solapar el contenido
+  // de los dos lados; con floats cada columna se recorta a su propio ancho
+  // y su propio alto, sin interferir con la otra.
+  return `<div style="font-family:Archivo,Arial,sans-serif;color:#16181b;background:#fff;width:100%">
     <h2 style="margin:0 0 4px;font-size:21px">Comparador de cerramientos: estado actual y reformado</h2>
     <p style="margin:0 0 16px;color:#62666c;font-size:12.5px">${esc(TIPOS[cfg.tipo].n)} · ${esc(cfg.prov)}, ${Math.round(cfg.alt)} m · Humedad ${esc($('#m0hig').selectedOptions[0]?.textContent||cfg.hig)} · Mes: ${esc(MES[cfg.mo])}</p>
-    <div style="display:flex;gap:24px;align-items:flex-start">${m0SheetSide('a','Estado actual')}${m0SheetSide('b','Estado reformado')}</div>
-    <div style="margin-top:18px;padding:14px 16px;background:#f4f4f2;border-radius:10px;font-size:13px">${m0Compare(A,B)}</div>
+    <div style="width:100%;overflow:hidden">
+      <div style="float:left;width:48%;box-sizing:border-box">${m0SheetSide('a','Estado actual')}</div>
+      <div style="float:right;width:48%;box-sizing:border-box">${m0SheetSide('b','Estado reformado')}</div>
+    </div>
+    <div style="clear:both;margin-top:18px;padding:14px 16px;background:#f4f4f2;border-radius:10px;font-size:13px">${m0Compare(A,B)}</div>
     <p style="margin-top:14px;color:#9da2a8;font-size:10.5px">Generado con Cerramientos multicapa · ${new Date().toLocaleDateString('es-ES')} · Valoración orientativa (módulo 0); el análisis completo está en «Cerramiento».</p>
   </div>`}
 function m0DocName(){const t=TIPOS[S.m0.cfg.tipo].n.split(' ')[0].split('/')[0];return `Comparador ${t} actual y reformado`.replace(/[^\wáéíóúñÁÉÍÓÚÑ -]/g,'').trim()}
 $('#m0pdf').addEventListener('click',async()=>{toast('Preparando el PDF…');
-  let host=null;
+  let stage=null;
   try{
+    // El botón puede estar más abajo que el viewport, y el navegador lo hace
+    // scroll al pulsarlo; html2canvas, al capturar el overlay "position:fixed"
+    // de html2pdf, puede arrastrar ese desplazamiento y dejar un hueco en
+    // blanco del tamaño del scroll antes del contenido real. Se vuelve arriba
+    // antes de montar nada.
+    window.scrollTo(0,0);
     if(!window.html2pdf)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
-    // Nota: un host "position:fixed;left:-10000px" (fuera del lienzo) hace que
-    // html2canvas capture un canvas en blanco. Se coloca en (0,0) con z-index
-    // negativo: queda fuera de la vista (tapado por el contenido normal de la
-    // página, que tiene z-index por defecto) pero dentro del espacio de
-    // coordenadas del documento, que es donde html2canvas sabe renderizar.
-    host=document.createElement('div');host.style.cssText='position:absolute;left:0;top:0;width:1500px;background:#fff;padding:26px;z-index:-1;pointer-events:none';
-    host.innerHTML=m0SheetHTML();document.body.appendChild(host);
+    // Nota: html2pdf.js clona el elemento que se le pasa (con su atributo
+    // style tal cual) dentro de su propio contenedor interno (position:
+    // absolute, fondo blanco opaco). Si el elemento original lleva su propio
+    // position/z-index (p. ej. para ocultarlo en la página real), ese estilo
+    // viaja también al clon y puede acabar pintado detrás del fondo blanco de
+    // html2pdf → PDF en blanco (así fallaba antes). Por eso "host" (lo que se
+    // pasa a .from()) no lleva ningún position/z-index propio; lo que lo
+    // oculta en la página real es "stage", un envoltorio exterior de tamaño
+    // cero que nunca se clona (cloneNode solo copia host y sus hijos).
+    stage=document.createElement('div');stage.style.cssText='position:fixed;left:0;top:0;width:0;height:0;overflow:hidden';
+    const host=document.createElement('div');host.style.cssText='width:100%;background:#fff;padding:20px;box-sizing:border-box';
+    host.innerHTML=m0SheetHTML();stage.appendChild(host);document.body.appendChild(stage);
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     await new Promise(r=>setTimeout(r,120));
-    const wk=html2pdf().set({margin:[10,10,14,10],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,backgroundColor:'#ffffff',windowWidth:1600,useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['css','legacy']}}).from(host).toPdf();
+    const wk=html2pdf().set({margin:[10,10,14,10],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,backgroundColor:'#ffffff',useCORS:true},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['css','legacy']}}).from(host).toPdf();
     await wk.get('pdf').then(pdf=>{const n=pdf.internal.getNumberOfPages(),W=pdf.internal.pageSize.getWidth(),Hh=pdf.internal.pageSize.getHeight();for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(110);pdf.text('Comparador de cerramientos',10,Hh-6);pdf.text(`Página ${i} de ${n}`,W-10,Hh-6,{align:'right'})}});
-    const blob=await wk.outputPdf('blob');host.remove();host=null;
+    const blob=await wk.outputPdf('blob');stage.remove();stage=null;
     await saveFile(m0DocName()+'.pdf',blob,'application/pdf');toast('PDF descargado')
-  }catch(e){if(host)host.remove();console.error('m0 pdf export:',e);toast('No se pudo generar el PDF')}});
+  }catch(e){if(stage)stage.remove();console.error('m0 pdf export:',e);toast('No se pudo generar el PDF')}});
 // ===== Humedad de la madera y secado =====
 const emcCol=v=>v>=20?'color-mix(in srgb,var(--bad) 55%,#fff)':v>=18?'color-mix(in srgb,var(--warn) 45%,#fff)':v>=15?'#f3e7c4':'#e3efe3';
 function woodUI(){const w=R.wood;
