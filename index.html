@@ -276,6 +276,7 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
 .m0tpl{margin-bottom:10px}
 .m0tpl select{width:100%}
 .m0stack{display:grid;gap:6px;margin-bottom:10px}
+.m0fig{height:240px;margin:12px 0}
 .m0lay{display:grid;grid-template-columns:34px minmax(0,1fr) 92px auto;gap:6px;align-items:center;padding:6px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
 .m0lay select{padding:6px 8px;min-height:38px;font-size:14px}
 .m0lay .btns{gap:2px;flex-wrap:nowrap}
@@ -306,7 +307,7 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
     <h2>Comparador simple: antes y después de la reforma</h2>
     <p class="sm mut">Compara un cerramiento (fachada, cubierta o suelo) en su estado actual y con la reforma prevista: transmitancia, si cumple la normativa y si hay riesgo de condensación. Para una primera valoración rápida, sin necesidad de conocimientos técnicos. El <a href="#cerramiento">módulo 3 · Cerramiento</a> permite un análisis completo.</p>
   </section>
-  <div class="form m0cfg" style="grid-template-columns:repeat(4,minmax(140px,1fr))">
+  <div class="form m0cfg" style="grid-template-columns:repeat(5,minmax(130px,1fr))">
     <label>Tipo de cerramiento<select id="m0tipo"></select></label>
     <label>Provincia<select id="m0prov"></select></label>
     <label>Altitud (m)<input id="m0alt" type="number" min="0" max="3500" step="10"></label>
@@ -315,13 +316,16 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
       <option value="4">Alta · cocinas, gimnasios</option>
       <option value="5">Muy alta · piscinas, lavanderías</option>
     </select></label>
+    <label>Mes (para ver la condensación)<select id="m0mo"></select></label>
   </div>
+  <div class="legend" style="margin:0 0 14px"><span><i style="border-color:var(--hot)"></i>Temperatura</span><span><i style="border-color:var(--vap);border-top-style:dashed"></i>Punto de rocío del vapor</span><span>Si la línea roja toca la azul, condensa en ese punto (marcado en rojo)</span></div>
   <div class="m0grid">
     <div class="m0col" data-side="a">
       <h3>Estado actual</h3>
       <div class="m0tpl"><select id="m0tpl_a"><option value="">Cargar plantilla…</option></select></div>
       <div class="m0stack" id="m0stack_a"></div>
       <div class="btns"><button id="m0add_a">+ Añadir capa</button></div>
+      <div class="fig m0fig" id="m0sec_a" aria-label="Sección con temperatura y condensación del estado actual"></div>
       <div class="m0res" id="m0res_a"></div>
     </div>
     <div class="m0col" data-side="b">
@@ -330,6 +334,7 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
       <div class="btns" style="margin-bottom:10px"><button id="m0copy">↩ Partir del estado actual</button><button id="m0insul" class="pri">+ Añadir aislamiento</button></div>
       <div class="m0stack" id="m0stack_b"></div>
       <div class="btns"><button id="m0add_b">+ Añadir capa</button></div>
+      <div class="fig m0fig" id="m0sec_b" aria-label="Sección con temperatura y condensación del estado reformado"></div>
       <div class="m0res" id="m0res_b"></div>
     </div>
   </div>
@@ -2739,8 +2744,8 @@ function m0Notes(r){const out=[];
   if(r.wood&&r.wood.some(w=>w.max>=20))out.push('Alguna capa de madera podría superar el 20 % de humedad de equilibrio en invierno: conviene revisar la posición del aislamiento respecto a la madera.');
   if(!out.length)out.push('No se detectan problemas relevantes con esta composición.');
   return out}
-function m0DefaultCfg(){return{tipo:S.tipo&&TIPOS[S.tipo]?S.tipo:'muro',prov:S.prov||'Madrid',alt:Number.isFinite(+S.alt)?+S.alt:PROV[S.prov||'Madrid'][1],hig:S.hig||'3'}}
-function m0Init(){if(S.m0&&S.m0.a&&S.m0.b&&S.m0.cfg)return;
+function m0DefaultCfg(){return{tipo:S.tipo&&TIPOS[S.tipo]?S.tipo:'muro',prov:S.prov||'Madrid',alt:Number.isFinite(+S.alt)?+S.alt:PROV[S.prov||'Madrid'][1],hig:S.hig||'3',mo:0}}
+function m0Init(){if(S.m0&&S.m0.a&&S.m0.b&&S.m0.cfg){if(S.m0.cfg.mo==null)S.m0.cfg.mo=0;return}
   const cfg=m0DefaultCfg();const base=BASES[cfg.tipo][0];
   S.m0={cfg,a:{layers:JSON.parse(JSON.stringify(base.layers))},b:{layers:m0AddInsul(base.layers,cfg.tipo)}}}
 function m0TplOptions(tipo){return '<option value="">Cargar plantilla…</option>'+
@@ -2764,6 +2769,32 @@ function m0CardHTML(side){const cfg=S.m0.cfg,st=S.m0[side];
    `<div class="k ${r.uok?'ok':'bad'}"><div class="l">Transmitancia U</div><div class="v">${nf(r.U,3)}<small>W/m²K</small></div><div class="s"><span class="dot"></span>${r.uok?'Cumple':'No cumple'} · límite ${nf(r.ulim,2)} (zona ${esc(r.zonaFull)})</div></div>`+
    `<div class="k ${pill.c}"><div class="l">Condensación</div><div class="v" style="font-size:19px">${esc(pill.t)}</div><div class="s"><span class="dot"></span>fRsi ${nf(r.fRsi,2)} · mín. ${nf(r.frmin,2)}</div></div>`+
    `<div class="m0notes"><b>Algo a tener en cuenta:</b><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`}}
+// ---- sección con temperatura y condensación (versión simple de drawSec, sin selección ni edición)
+function m0DrawSec(side,r,mo){const box=$('#m0sec_'+side);if(!box)return;const W=box.clientWidth,H=box.clientHeight;if(!W||!H||!r)return;
+  const P=r.prof[mo],nar=W<420;const ml=nar?38:58,mr=nar?38:58,mt=26,mb=26;const rows=r.rows;
+  const ws=widths(rows,W-ml-mr,nar?6:9);const xs=[ml];ws.forEach((w,i)=>xs.push(xs[i]+w));
+  const mres=r.res.months[mo];const pk=mres?mres.p:null;
+  const off=rows.findIndex(x=>x.on);const xi=k=>xs[off+k];
+  const tdew=pk?pk.map(dew):[];
+  const all=[P.te,r.thi,...P.th,...tdew];let y0=Math.floor(Math.min(...all)/5)*5-2,y1=Math.ceil(Math.max(...all)/5)*5+1;
+  const Y=t=>mt+(H-mt-mb)*(1-(t-y0)/(y1-y0));
+  let s=defs();
+  s+=`<rect x="0" y="${mt}" width="${ml}" height="${H-mt-mb}" fill="var(--pan)"/><rect x="${W-mr}" y="${mt}" width="${mr}" height="${H-mt-mb}" fill="var(--pan)"/>`;
+  for(let t=Math.ceil(y0/5)*5;t<=y1;t+=5)s+=`<line x1="0" x2="${W}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="4" y="${Y(t)-4}" font-size="11">${t}°</text>`;
+  rows.forEach((x,i)=>{const m=x.m,c=HC[m.h]||'#ddd',w=ws[i];
+    s+=`<g opacity="${x.on?1:.45}"><rect x="${xs[i]}" y="${mt}" width="${w}" height="${H-mt-mb}" fill="${c}"/>`+(PAT[m.h]?`<rect x="${xs[i]}" y="${mt}" width="${w}" height="${H-mt-mb}" fill="url(#p_${m.h})"/>`:'')+
+      (m.t==='s'?`<line x1="${xs[i]+w/2}" x2="${xs[i]+w/2}" y1="${mt}" y2="${H-mb}" stroke="${c}" stroke-width="${Math.min(4,w)}"/>`:'')+
+      `<rect x="${xs[i]}" y="${mt}" width="${w}" height="${H-mt-mb}" fill="transparent" stroke="#16181b" stroke-opacity=".35" stroke-width="1"/>`+
+      (w>=16?`<text x="${xs[i]+w/2}" y="${mt-9}" text-anchor="middle" font-size="11" font-weight="700">${i+1}</text>`:'')+'</g>'});
+  const tp=[[ml*.25,P.te]];if(off>0)tp.push([xs[0],P.te],[xs[off],P.te]);P.th.forEach((t,k)=>tp.push([xi(k),t]));tp.push([W-mr*.25,r.thi]);
+  s+=`<polyline points="${tp.map(([x,t])=>x+','+Y(t)).join(' ')}" fill="none" stroke="var(--hot)" stroke-width="2.5" stroke-linejoin="round"/>`;
+  if(pk){const dp=[[ml*.25,dew(P.pe)]];if(off>0)dp.push([xs[off],dew(P.pe)]);pk.forEach((p,k)=>dp.push([xi(k),dew(p)]));dp.push([W-mr*.25,dew(r.pi)]);
+    s+=`<polyline points="${dp.map(([x,t])=>x+','+Y(t)).join(' ')}" fill="none" stroke="var(--vap)" stroke-width="2" stroke-dasharray="6 4"/>`;
+    pk.forEach((p,k)=>{if(k>0&&k<pk.length-1&&P.ps[k]-p<1)s+=`<circle cx="${xi(k)}" cy="${Y(P.th[k])}" r="8" fill="var(--bad)" fill-opacity=".25" stroke="var(--bad)" stroke-width="2"/>`})}
+  s+=`<text x="${ml/2}" y="${H-8}" text-anchor="middle" font-weight="700" font-size="12">Ext.</text><text x="${W-mr/2}" y="${H-8}" text-anchor="middle" font-weight="700" font-size="12">Int.</text>`;
+  s+=`<text x="${ml/2}" y="${Y(P.te)-7}" text-anchor="middle" font-size="11">${nf(P.te,1)}°</text><text x="${W-mr/2}" y="${Y(r.thi)-7}" text-anchor="middle" font-size="11">20°</text>`;
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sección con perfil de temperaturas en ${esc(MES[mo])}">${s}</svg>`}
+const m0roS=new ResizeObserver(()=>{if(cur==='modulo0'&&S.m0)['a','b'].forEach(side=>m0DrawSec(side,m0Calc(S.m0.cfg,S.m0[side].layers),S.m0.cfg.mo))});
 function m0Compare(ra,rb){if(!ra||!rb)return'';
   const dU=ra.U-rb.U,pct=ra.U>0?dU/ra.U*100:0;
   const ca=m0CondPill(ra).t,cb=m0CondPill(rb).t;
@@ -2781,10 +2812,13 @@ function m0(){m0Init();const cfg=S.m0.cfg;
   $('#m0prov').innerHTML=Object.keys(PROV).sort((a,b)=>a.localeCompare(b,'es')).map(k=>`<option>${esc(k)}</option>`).join('');$('#m0prov').value=cfg.prov;
   if(document.activeElement!==$('#m0alt'))$('#m0alt').value=Math.round(cfg.alt);
   $('#m0hig').value=String(cfg.hig);
+  $('#m0mo').innerHTML=MES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');$('#m0mo').value=String(cfg.mo);
   $('#m0tpl_a').innerHTML=m0TplOptions(cfg.tipo);$('#m0tpl_b').innerHTML=m0TplOptions(cfg.tipo);
   $('#m0stack_a').innerHTML=m0StackHTML('a');$('#m0stack_b').innerHTML=m0StackHTML('b');
   const A=m0CardHTML('a'),B=m0CardHTML('b');
   $('#m0res_a').innerHTML=A.html;$('#m0res_b').innerHTML=B.html;
+  m0DrawSec('a',A.r,cfg.mo);m0DrawSec('b',B.r,cfg.mo);
+  m0roS.observe($('#m0sec_a'));m0roS.observe($('#m0sec_b'));
   $('#m0compare').innerHTML=m0Compare(A.r,B.r);
   store.set('mc.state',S)}
 function m0Commit(){store.set('mc.state',S);m0()}
@@ -2792,6 +2826,7 @@ $('#m0tipo').addEventListener('change',e=>{S.m0.cfg.tipo=e.target.value;const ba
 $('#m0prov').addEventListener('change',e=>{S.m0.cfg.prov=e.target.value;S.m0.cfg.alt=PROV[S.m0.cfg.prov][1];m0Commit()});
 $('#m0alt').addEventListener('change',e=>{S.m0.cfg.alt=Math.max(0,Math.min(3500,+e.target.value||0));m0Commit()});
 $('#m0hig').addEventListener('change',e=>{S.m0.cfg.hig=e.target.value;m0Commit()});
+$('#m0mo').addEventListener('change',e=>{S.m0.cfg.mo=+e.target.value;m0Commit()});
 ['a','b'].forEach(side=>{
   $('#m0tpl_'+side).addEventListener('change',e=>{const v=e.target.value;if(!v)return;const[kind,id]=v.split(':');
     if(kind==='base'){const b=BASES[S.m0.cfg.tipo].find(x=>x.id===id);if(b)S.m0[side].layers=JSON.parse(JSON.stringify(b.layers))}
