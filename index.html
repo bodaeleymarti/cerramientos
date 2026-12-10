@@ -331,7 +331,8 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
     <div class="m0col" data-side="b">
       <h3>Estado reformado</h3>
       <div class="m0tpl"><select id="m0tpl_b"><option value="">Cargar plantilla…</option></select></div>
-      <div class="btns" style="margin-bottom:10px"><button id="m0copy">↩ Partir del estado actual</button><button id="m0insul" class="pri">+ Añadir aislamiento</button></div>
+      <div class="btns" style="margin-bottom:10px"><button id="m0copy">↩ Partir del estado actual</button></div>
+      <div class="m0tpl" style="margin-bottom:10px"><select id="m0instype" aria-label="Tipo de mejora de aislamiento"></select><button id="m0insul" class="pri">+ Añadir aislamiento</button></div>
       <div class="m0stack" id="m0stack_b"></div>
       <div class="btns"><button id="m0add_b">+ Añadir capa</button></div>
       <div class="fig m0fig" id="m0sec_b" aria-label="Sección con temperatura y condensación del estado reformado"></div>
@@ -339,6 +340,7 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
     </div>
   </div>
   <div class="m0compare" id="m0compare"></div>
+  <div class="btns" style="margin-top:14px"><button id="m0pdf">⬇ Exportar PDF (ambas soluciones)</button></div>
 </div></main>
 </div>
 
@@ -2727,10 +2729,36 @@ const BASES={
   {id:'b-volad',name:'Forjado sobre exterior sin aislar',layers:[{id:'fu',d:250},{id:'hl',d:50},{id:'cer',d:10}]}
  ]
 };
-function m0AddInsul(layers,tipo){const L=JSON.parse(JSON.stringify(layers));
-  if(tipo==='cub'){const bi=L.findIndex(l=>l.id==='bit');if(bi>=0)L.splice(bi,0,{id:'xps',d:100});else L.splice(Math.max(0,L.length-1),0,{id:'mw',d:180})}
-  else{L.unshift({id:'eps',d:80});L.unshift({id:'sat',d:6})}
-  return L}
+// ---- opciones de mejora de aislamiento: SATE, relleno de cámara, proyectado
+function m0CavityIndex(layers){return layers.findIndex(l=>l.id==='cam')}
+function m0InsulOptions(tipo,layers){const opts=[];
+  const addFirst=(ids)=>L=>{const x=JSON.parse(JSON.stringify(L));ids.slice().reverse().forEach(it=>x.unshift(it));return x};
+  const addBeforeLast=(it)=>L=>{const x=JSON.parse(JSON.stringify(L));x.splice(Math.max(0,x.length-1),0,it);return x};
+  if(tipo==='muro'||tipo==='suelo'){
+    const extLbl=tipo==='muro'?'SATE exterior':'Aislamiento continuo bajo el forjado';
+    opts.push({label:`${extLbl} (EPS), 80 mm`,apply:addFirst([{id:'sat',d:6},{id:'eps',d:80}])});
+    opts.push({label:`${extLbl} (lana de roca), 80 mm`,apply:addFirst([{id:'sat',d:8},{id:'mwr',d:80}])});
+    const ci=m0CavityIndex(layers);
+    if(ci>=0){
+      const fillCam=mid=>L=>{const x=JSON.parse(JSON.stringify(L));const i=m0CavityIndex(x);if(i>=0)x[i]={id:mid,d:x[i].d};return x};
+      opts.push({label:'Rellenar la cámara de aire existente (celulosa insuflada)',apply:fillCam('cel')});
+      opts.push({label:'Rellenar la cámara de aire existente (lana mineral soplada)',apply:fillCam('mw')});
+      opts.push({label:'Rellenar la cámara de aire existente (lana de roca insuflada)',apply:fillCam('mwr')});
+      opts.push({label:'Rellenar la cámara de aire existente (EPS en bolitas/perlas)',apply:fillCam('eps')});
+      opts.push({label:'Rellenar la cámara de aire existente (poliuretano proyectado)',apply:fillCam('pir')});
+    }
+    opts.push({label:'Aislamiento proyectado por el interior (espuma de poliuretano), 60 mm',apply:addBeforeLast({id:'pir',d:60})});
+    opts.push({label:'Aislamiento proyectado por el interior (lana de roca proyectada), 80 mm',apply:addBeforeLast({id:'mwr',d:80})});
+  }else{ // cub
+    const bi=layers.findIndex(l=>l.id==='bit');
+    if(bi>=0)opts.push({label:'Cubierta invertida: XPS sobre la impermeabilización, 100 mm',apply:L=>{const x=JSON.parse(JSON.stringify(L));const b=x.findIndex(l=>l.id==='bit');if(b>=0)x.splice(b,0,{id:'xps',d:100});else x.unshift({id:'xps',d:100});return x}});
+    opts.push({label:'Manta de lana mineral bajo el acabado interior, 180 mm',apply:addBeforeLast({id:'mw',d:180})});
+    opts.push({label:'Aislamiento proyectado por el interior (espuma de poliuretano), 60 mm',apply:addBeforeLast({id:'pir',d:60})});
+    opts.push({label:'Aislamiento proyectado por el interior (lana de roca proyectada), 80 mm',apply:addBeforeLast({id:'mwr',d:80})});
+  }
+  return opts}
+let m0CurOpts=[];
+function m0AddInsul(layers,tipo){return m0InsulOptions(tipo,layers)[0].apply(layers)}
 function m0ToLayers(layers){return layers.map(l=>({m:MATS[l.id]||MATS.mw,d:+l.d||0,m2:l.id2&&MATS[l.id2]?MATS[l.id2]:null,f:l.id2?(+l.f||0):0,e1:l.e1,e2:l.e2,av:l.av,dmax:+l.dmax||0}))}
 function m0Calc(cfg,layers){return analyze(m0ToLayers(layers),{tipo:cfg.tipo,clim:clima(cfg.prov,cfg.alt),hig:+cfg.hig})}
 function m0CondPill(r){if(r.res.status==='acumula')return{t:'Sí',c:'bad'};if(r.res.status==='evapora')return{t:'Leve (se seca sola)',c:'warn'};if(r.fRsi<r.frmin)return{t:'Riesgo de moho',c:'warn'};return{t:'No',c:'ok'}}
@@ -2770,7 +2798,7 @@ function m0CardHTML(side){const cfg=S.m0.cfg,st=S.m0[side];
    `<div class="k ${pill.c}"><div class="l">Condensación</div><div class="v" style="font-size:19px">${esc(pill.t)}</div><div class="s"><span class="dot"></span>fRsi ${nf(r.fRsi,2)} · mín. ${nf(r.frmin,2)}</div></div>`+
    `<div class="m0notes"><b>Algo a tener en cuenta:</b><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`}}
 // ---- sección con temperatura y condensación (versión simple de drawSec, sin selección ni edición)
-function m0DrawSec(side,r,mo){const box=$('#m0sec_'+side);if(!box)return;const W=box.clientWidth,H=box.clientHeight;if(!W||!H||!r)return;
+function m0SecSVG(r,mo,W,H){
   const P=r.prof[mo],nar=W<420;const ml=nar?38:58,mr=nar?38:58,mt=26,mb=26;const rows=r.rows;
   const ws=widths(rows,W-ml-mr,nar?6:9);const xs=[ml];ws.forEach((w,i)=>xs.push(xs[i]+w));
   const mres=r.res.months[mo];const pk=mres?mres.p:null;
@@ -2793,7 +2821,9 @@ function m0DrawSec(side,r,mo){const box=$('#m0sec_'+side);if(!box)return;const W
     pk.forEach((p,k)=>{if(k>0&&k<pk.length-1&&P.ps[k]-p<1)s+=`<circle cx="${xi(k)}" cy="${Y(P.th[k])}" r="8" fill="var(--bad)" fill-opacity=".25" stroke="var(--bad)" stroke-width="2"/>`})}
   s+=`<text x="${ml/2}" y="${H-8}" text-anchor="middle" font-weight="700" font-size="12">Ext.</text><text x="${W-mr/2}" y="${H-8}" text-anchor="middle" font-weight="700" font-size="12">Int.</text>`;
   s+=`<text x="${ml/2}" y="${Y(P.te)-7}" text-anchor="middle" font-size="11">${nf(P.te,1)}°</text><text x="${W-mr/2}" y="${Y(r.thi)-7}" text-anchor="middle" font-size="11">20°</text>`;
-  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sección con perfil de temperaturas en ${esc(MES[mo])}">${s}</svg>`}
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Sección con perfil de temperaturas en ${esc(MES[mo])}">${s}</svg>`}
+function m0DrawSec(side,r,mo){const box=$('#m0sec_'+side);if(!box||!r)return;const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;
+  box.innerHTML=m0SecSVG(r,mo,W,H)}
 const m0roS=new ResizeObserver(()=>{if(cur==='modulo0'&&S.m0)['a','b'].forEach(side=>m0DrawSec(side,m0Calc(S.m0.cfg,S.m0[side].layers),S.m0.cfg.mo))});
 function m0Compare(ra,rb){if(!ra||!rb)return'';
   const dU=ra.U-rb.U,pct=ra.U>0?dU/ra.U*100:0;
@@ -2814,6 +2844,8 @@ function m0(){m0Init();const cfg=S.m0.cfg;
   $('#m0hig').value=String(cfg.hig);
   $('#m0mo').innerHTML=MES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');$('#m0mo').value=String(cfg.mo);
   $('#m0tpl_a').innerHTML=m0TplOptions(cfg.tipo);$('#m0tpl_b').innerHTML=m0TplOptions(cfg.tipo);
+  m0CurOpts=m0InsulOptions(cfg.tipo,S.m0.b.layers);
+  $('#m0instype').innerHTML=m0CurOpts.map((o,i)=>`<option value="${i}">${esc(o.label)}</option>`).join('');
   $('#m0stack_a').innerHTML=m0StackHTML('a');$('#m0stack_b').innerHTML=m0StackHTML('b');
   const A=m0CardHTML('a'),B=m0CardHTML('b');
   $('#m0res_a').innerHTML=A.html;$('#m0res_b').innerHTML=B.html;
@@ -2838,7 +2870,42 @@ $('#m0mo').addEventListener('change',e=>{S.m0.cfg.mo=+e.target.value;m0Commit()}
   $('#m0stack_'+side).addEventListener('change',e=>{const row=e.target.closest('.m0lay');const k=e.target.dataset.k;if(!row||!k)return;const i=+row.dataset.i,l=S.m0[side].layers[i];
     if(k==='id')l.id=e.target.value;else if(k==='d')l.d=Math.max(0,+e.target.value||0);m0Commit()})});
 $('#m0copy').addEventListener('click',()=>{S.m0.b.layers=JSON.parse(JSON.stringify(S.m0.a.layers));m0Commit();toast('Reformado partido del estado actual')});
-$('#m0insul').addEventListener('click',()=>{S.m0.b.layers=m0AddInsul(S.m0.b.layers,S.m0.cfg.tipo);m0Commit();toast('Aislamiento añadido')});
+$('#m0insul').addEventListener('click',()=>{const i=+($('#m0instype').value||0),o=m0CurOpts[i];if(!o)return;S.m0.b.layers=o.apply(S.m0.b.layers);m0Commit();toast('Aislamiento añadido: '+o.label)});
+
+// ---- exportar PDF (horizontal, color, las dos soluciones)
+function m0LayersTableHTML(st){return `<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin:8px 0">
+  <thead><tr><th style="text-align:left;border-bottom:1.5px solid #16181b;padding:3px 4px">#</th><th style="text-align:left;border-bottom:1.5px solid #16181b;padding:3px 4px">Material</th><th style="text-align:right;border-bottom:1.5px solid #16181b;padding:3px 4px">Espesor</th></tr></thead>
+  <tbody>${st.layers.map((l,i)=>{const m=MATS[l.id]||MATS.mw;return `<tr><td style="padding:3px 4px;border-bottom:1px solid #ddd">${i+1}</td><td style="padding:3px 4px;border-bottom:1px solid #ddd">${esc(m.n)}</td><td style="text-align:right;padding:3px 4px;border-bottom:1px solid #ddd">${nf(l.d,l.d<2?1:0)} mm</td></tr>`}).join('')}</tbody></table>`}
+function m0SheetSide(side,title){const cfg=S.m0.cfg,st=S.m0[side];
+  let r;try{r=m0Calc(cfg,st.layers)}catch(e){r=null}
+  const card=m0CardHTML(side);
+  return `<div style="flex:1 1 0;min-width:0">
+    <h3 style="margin:0 0 6px;font-size:16px">${esc(title)}</h3>
+    ${m0LayersTableHTML(st)}
+    <div style="height:220px;margin:10px 0">${r?m0SecSVG(r,cfg.mo,640,220):''}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">${card.html}</div>
+  </div>`}
+function m0SheetHTML(){const cfg=S.m0.cfg;
+  const A=m0CardHTML('a').r,B=m0CardHTML('b').r;
+  return `<div style="font-family:Archivo,Arial,sans-serif;color:#16181b;background:#fff">
+    <h2 style="margin:0 0 4px;font-size:21px">Comparador de cerramientos: estado actual y reformado</h2>
+    <p style="margin:0 0 16px;color:#62666c;font-size:12.5px">${esc(TIPOS[cfg.tipo].n)} · ${esc(cfg.prov)}, ${Math.round(cfg.alt)} m · Humedad ${esc($('#m0hig').selectedOptions[0]?.textContent||cfg.hig)} · Mes: ${esc(MES[cfg.mo])}</p>
+    <div style="display:flex;gap:24px;align-items:flex-start">${m0SheetSide('a','Estado actual')}${m0SheetSide('b','Estado reformado')}</div>
+    <div style="margin-top:18px;padding:14px 16px;background:#f4f4f2;border-radius:10px;font-size:13px">${m0Compare(A,B)}</div>
+    <p style="margin-top:14px;color:#9da2a8;font-size:10.5px">Generado con Cerramientos multicapa · ${new Date().toLocaleDateString('es-ES')} · Valoración orientativa (módulo 0); el análisis completo está en «Cerramiento».</p>
+  </div>`}
+function m0DocName(){const t=TIPOS[S.m0.cfg.tipo].n.split(' ')[0].split('/')[0];return `Comparador ${t} actual y reformado`.replace(/[^\wáéíóúñÁÉÍÓÚÑ -]/g,'').trim()}
+$('#m0pdf').addEventListener('click',async()=>{toast('Preparando el PDF…');
+  try{
+    if(!window.html2pdf)await new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+    const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:1500px;background:#fff;padding:26px';
+    host.innerHTML=m0SheetHTML();document.body.appendChild(host);
+    await new Promise(r=>setTimeout(r,60));
+    const wk=html2pdf().set({margin:[10,10,14,10],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['css','legacy']}}).from(host).toPdf();
+    await wk.get('pdf').then(pdf=>{const n=pdf.internal.getNumberOfPages(),W=pdf.internal.pageSize.getWidth(),Hh=pdf.internal.pageSize.getHeight();for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(8);pdf.setTextColor(110);pdf.text('Comparador de cerramientos',10,Hh-6);pdf.text(`Página ${i} de ${n}`,W-10,Hh-6,{align:'right'})}});
+    const blob=await wk.outputPdf('blob');host.remove();
+    await saveFile(m0DocName()+'.pdf',blob,'application/pdf');toast('PDF descargado')
+  }catch(e){toast('No se pudo generar el PDF')}});
 // ===== Humedad de la madera y secado =====
 const emcCol=v=>v>=20?'color-mix(in srgb,var(--bad) 55%,#fff)':v>=18?'color-mix(in srgb,var(--warn) 45%,#fff)':v>=15?'#f3e7c4':'#e3efe3';
 function woodUI(){const w=R.wood;
