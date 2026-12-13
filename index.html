@@ -2855,18 +2855,21 @@ function m0TplOptions(tipo){return '<option value="">Cargar plantilla…</option
   `<optgroup label="Sin aislar (estado actual típico)">${BASES[tipo].map(b=>`<option value="base:${b.id}">${esc(b.name)}</option>`).join('')}</optgroup>`+
   `<optgroup label="Solución mejorada (catálogo)">${CATALOG.filter(c=>c.tipo===tipo).map(c=>`<option value="cat:${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>`}
 function m0StackHTML(side){const st=S.m0[side];
-  // En forjados (tipo "suelo") se numera desde arriba: la capa 1 es la más interior (la de arriba
-  // en la sección horizontal) y la última es la más exterior (abajo del todo), como se lee un corte
-  // de suelo real. En muro/cubierta se numera en el orden normal, capa 1 = la más exterior.
-  const suelo=S.m0.cfg.tipo==='suelo';
-  return st.layers.map((l,i)=>{const m=MATS[l.id]||MATS.mw,n=suelo?st.layers.length-i:i+1;
+  // En forjados (tipo "suelo") la lista va en el mismo orden que el dibujo de la sección: arriba la capa
+  // más interior (capa 1) y abajo del todo la más exterior. El array sigue guardado de exterior a interior;
+  // solo se muestra al revés, y las flechas mueven la capa hacia arriba o hacia abajo en pantalla.
+  // En muro/cubierta: orden normal, capa 1 = la más exterior.
+  const suelo=S.m0.cfg.tipo==='suelo',N=st.layers.length;
+  const idx=st.layers.map((_,i)=>i);if(suelo)idx.reverse();
+  return idx.map(i=>{const l=st.layers[i],m=MATS[l.id]||MATS.mw,n=suelo?N-i:i+1;
+    const upA=suelo?'dn':'up',upOff=suelo?i===N-1:i===0,dnA=suelo?'up':'dn',dnOff=suelo?i===0:i===N-1;
     return `<div class="m0lay" data-i="${i}">
       <span class="sw" style="background:${HC[m.h]||'#ddd'}">${n}</span>
       <select data-k="id" aria-label="Material capa ${n}">${matOptions(l.id)}</select>
       <span class="dmm"><input data-k="d" type="number" inputmode="decimal" min="0" step="${m.t==='s'?0.1:5}" value="${l.d}" aria-label="Espesor capa ${n}"><span>mm</span></span>
       <span class="btns">
-        <button class="ic" data-a="up" ${i===0?'disabled':''} title="Hacia el exterior" aria-label="Subir">↑</button>
-        <button class="ic" data-a="dn" ${i===st.layers.length-1?'disabled':''} title="Hacia el interior" aria-label="Bajar">↓</button>
+        <button class="ic" data-a="${upA}" ${upOff?'disabled':''} title="${suelo?'Subir (hacia el interior)':'Hacia el exterior'}" aria-label="Subir">↑</button>
+        <button class="ic" data-a="${dnA}" ${dnOff?'disabled':''} title="${suelo?'Bajar (hacia el exterior)':'Hacia el interior'}" aria-label="Bajar">↓</button>
         <button class="ic" data-a="del" title="Quitar capa" aria-label="Quitar capa ${n}">✕</button>
       </span></div>`}).join('')}
 function m0CardHTML(side){const cfg=S.m0.cfg,st=S.m0[side];
@@ -2965,7 +2968,7 @@ function m0Commit(){store.set('mc.state',S);m0()}
 // ---- Optimizador de espesor (una capa por lado)
 let M0OPT={a:null,b:null};
 function m0OptUI(side){const st=S.m0[side],cfg=S.m0.cfg;
-  const opts=st.layers.map((l,i)=>MATS[l.id]&&MATS[l.id].t!=='s'?`<option value="${i}">${cfg.tipo==='suelo'?st.layers.length-i:i+1}. ${esc(MATS[l.id].n)}</option>`:'').join('');
+  const ord=st.layers.map((l,i)=>[l,i]);if(cfg.tipo==='suelo')ord.reverse();const opts=ord.map(([l,i])=>MATS[l.id]&&MATS[l.id].t!=='s'?`<option value="${i}">${cfg.tipo==='suelo'?st.layers.length-i:i+1}. ${esc(MATS[l.id].n)}</option>`:'').join('');
   $('#m0optk_'+side).innerHTML=opts;
   if(st.optk==null||st.optk<0||!st.layers[st.optk]||!MATS[st.layers[st.optk].id]||MATS[st.layers[st.optk].id].t==='s'){
     let r;try{r=m0Calc(cfg,st.layers)}catch(e){r=null}
@@ -2994,7 +2997,7 @@ $('#m0mo').addEventListener('change',e=>{S.m0.cfg.mo=+e.target.value;m0Commit()}
     if(kind==='base'){const b=BASES[S.m0.cfg.tipo].find(x=>x.id===id);if(b)S.m0[side].layers=JSON.parse(JSON.stringify(b.layers))}
     else{const c=CATALOG.find(x=>x.id===id);if(c)S.m0[side].layers=JSON.parse(JSON.stringify(c.layers))}
     e.target.value='';m0Commit()});
-  $('#m0add_'+side).addEventListener('click',()=>{S.m0[side].layers.push({id:'mw',d:MATS.mw.d});m0Commit()});
+  $('#m0add_'+side).addEventListener('click',()=>{const L=S.m0[side].layers,nl={id:'mw',d:MATS.mw.d};if(S.m0.cfg.tipo==='suelo')L.unshift(nl);else L.push(nl);m0Commit()});
   $('#m0stack_'+side).addEventListener('click',e=>{const row=e.target.closest('.m0lay');const a=e.target.closest('[data-a]')?.dataset.a;if(!row||!a)return;const i=+row.dataset.i,L=S.m0[side].layers;
     if(a==='del')L.splice(i,1);if(a==='up'&&i>0)[L[i-1],L[i]]=[L[i],L[i-1]];if(a==='dn'&&i<L.length-1)[L[i+1],L[i]]=[L[i],L[i+1]];m0Commit()});
   $('#m0stack_'+side).addEventListener('change',e=>{const row=e.target.closest('.m0lay');const k=e.target.dataset.k;if(!row||!k)return;const i=+row.dataset.i,l=S.m0[side].layers[i];
@@ -3005,7 +3008,7 @@ $('#m0insul').addEventListener('click',()=>{const i=+($('#m0instype').value||0),
 // ---- exportar PDF (horizontal, color, las dos soluciones)
 function m0LayersTableHTML(st){return `<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin:8px 0">
   <thead><tr><th style="text-align:left;border-bottom:1.5px solid #16181b;padding:3px 4px">#</th><th style="text-align:left;border-bottom:1.5px solid #16181b;padding:3px 4px">Material</th><th style="text-align:right;border-bottom:1.5px solid #16181b;padding:3px 4px">Espesor</th></tr></thead>
-  <tbody>${st.layers.map((l,i)=>{const m=MATS[l.id]||MATS.mw,n=S.m0.cfg.tipo==='suelo'?st.layers.length-i:i+1;return `<tr><td style="padding:3px 4px;border-bottom:1px solid #ddd">${n}</td><td style="padding:3px 4px;border-bottom:1px solid #ddd">${esc(m.n)}</td><td style="text-align:right;padding:3px 4px;border-bottom:1px solid #ddd">${nf(l.d,l.d<2?1:0)} mm</td></tr>`}).join('')}</tbody></table>`}
+  <tbody>${(S.m0.cfg.tipo==='suelo'?st.layers.map((l,i)=>[l,i]).reverse():st.layers.map((l,i)=>[l,i])).map(([l,i])=>{const m=MATS[l.id]||MATS.mw,n=S.m0.cfg.tipo==='suelo'?st.layers.length-i:i+1;return `<tr><td style="padding:3px 4px;border-bottom:1px solid #ddd">${n}</td><td style="padding:3px 4px;border-bottom:1px solid #ddd">${esc(m.n)}</td><td style="text-align:right;padding:3px 4px;border-bottom:1px solid #ddd">${nf(l.d,l.d<2?1:0)} mm</td></tr>`}).join('')}</tbody></table>`}
 function m0SheetSide(side,title){const cfg=S.m0.cfg,st=S.m0[side];
   let r;try{r=m0Calc(cfg,st.layers)}catch(e){r=null}
   const card=m0CardHTML(side);
