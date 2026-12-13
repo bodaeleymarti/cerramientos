@@ -267,6 +267,11 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
 #etpt{font-size:12px}#etpt th{font-size:11.5px}#etpt td,#etpt th{padding:3px 4px;vertical-align:middle;white-space:nowrap}#etpt tr{height:40px}#etpt input,#etpt select{font-size:12px;min-height:28px;padding:2px 5px;border-radius:7px}#etpt input[type=number]{width:64px!important}#etpt input[type=text]{width:200px!important}#etpt select{max-width:150px}#etpt button.ic{min-width:28px;min-height:28px;font-size:14px}
 #e_addop,#e_addhu,#e_addpt{min-height:0;min-width:0;width:auto;padding:3px 9px;font-size:12px;font-weight:600;border-radius:7px;border-color:var(--ink)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+thead th{position:sticky;top:var(--tabh,0px);z-index:2;background:var(--bg)}
+.scroll:has(>table){max-height:min(75vh,640px);overflow:auto}.scroll thead th{top:0}
+.scroll:has(#etop),.scroll:has(#ethu){overflow:visible;max-height:none}.scroll:has(#etop) thead th,.scroll:has(#ethu) thead th{top:var(--tabh,0px)}
+.sheet thead th{position:static;background:none}
+.swt th{white-space:normal;line-height:1.2;vertical-align:bottom}.swt th,.swt td{padding:6px 5px}.swt td.tl{min-width:0}
 @media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.lay{grid-template-columns:20px 30px minmax(0,1fr) 78px 36px}.sw{width:30px;height:30px}table{font-size:13px}th,td{padding:6px 5px}.months button{font-size:12px}.months b{display:none}}
 .m0intro h2{margin:0 0 4px}
 .m0cfg{margin:14px 0 18px}
@@ -277,6 +282,8 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
 .m0ctrls:empty{margin-bottom:0}
 .m0tpl{margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .m0tpl select{width:auto;max-width:50%}
+#m0optk_b{max-width:100%}
+#m0optres_b .scroll{max-height:none!important;overflow:visible!important}#m0optres_b .scroll thead th{top:var(--tabh,0px)}
 .m0stack{display:grid;gap:6px;margin-bottom:10px;align-content:start}
 .m0fig{height:240px;margin:12px 0}
 .m0lay{display:grid;grid-template-columns:34px minmax(0,1fr) 92px auto;gap:6px;align-items:center;padding:6px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -343,9 +350,9 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
   </div>
   <h3 style="margin-top:26px">Efecto del espesor</h3>
   <p class="sm mut">Elige una capa del estado reformado y mira cómo cambia la transmitancia U si su espesor va de 0 a 200 mm, en pasos de 10 mm.</p>
-  <div class="m0tpl"><select id="m0optk_b" aria-label="Capa a variar, estado reformado"></select></div>
   <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
-    <div class="fig" id="m0optfig_b" style="height:300px"></div>
+    <div><div class="m0tpl"><select id="m0optk_b" aria-label="Capa a variar, estado reformado"></select></div>
+    <div class="fig" id="m0optfig_b" style="height:300px"></div></div>
     <div id="m0optres_b"></div>
   </div>
   <div class="m0compare" id="m0compare"></div>
@@ -2204,7 +2211,7 @@ function sweepThickness(rawLayers,idx,toLayersFn,opt,range){
   const d0=+rawLayers[idx].d||0,step=(range&&range.step)||10,dmin=(range&&range.dmin)??0;
   const dmax=(range&&range.dmax)||Math.max(200,Math.ceil(d0/step)*step);
   const calcAt=d=>{const rl=d>0?rawLayers.map((l,i)=>i===idx?{...l,d}:l):rawLayers.filter((l,i)=>i!==idx);try{return analyze(toLayersFn(rl),opt)}catch(e){return null}};
-  const pts=[];for(let d=dmin;d<=dmax+1e-6;d+=step){const r=calcAt(d);if(r&&isFinite(r.U))pts.push({d,U:r.U,uok:r.uok,ulim:r.ulim})}
+  const pts=[];for(let d=dmin;d<=dmax+1e-6;d+=step){const r=calcAt(d);if(r&&isFinite(r.U))pts.push({d,U:r.U,uok:r.uok,ulim:r.ulim,cost:r.tot?r.tot.cost:null})}
   const r0=calcAt(d0);
   return{pts,d0,idx,U0:r0?r0.U:null,uok0:r0?r0.uok:null}
 }
@@ -2586,6 +2593,7 @@ function drawSec(){const box=$('#sec');const W=box.clientWidth,H=box.clientHeigh
   box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sección del cerramiento con perfil de temperaturas">${s}</svg>`;
 }
 const roS=new ResizeObserver(()=>{drawSec();drawGl();drawWave()});
+(()=>{const tb=document.querySelector('.tabs');if(!tb)return;const set=()=>document.documentElement.style.setProperty('--tabh',tb.offsetHeight+'px');set();new ResizeObserver(set).observe(tb)})();
 
 // ---- Efecto del espesor: gráfico espesor → U y tabla cada 10 mm (Módulo 3 y Módulo 0)
 function sweepChartSVG(sweep,W,H){
@@ -2607,11 +2615,11 @@ function sweepChartSVG(sweep,W,H){
 }
 // Tabla cada 10 mm: U, mejora respecto al paso anterior y cumplimiento. Cada fila se puede pulsar para aplicar ese espesor.
 function sweepTableHTML(sweep,attr){
-  const{pts,d0}=sweep;if(!pts.length)return'';const U00=pts[0].U;
+  const{pts,d0}=sweep;if(!pts.length)return'';const U00=pts[0].U,C00=pts[0].cost;
   const rows=pts.map((p,i)=>{const dU=i?pts[i-1].U-p.U:null,cur=Math.abs(p.d-d0)<5;
-    return`<tr ${attr}="${p.d}" style="cursor:pointer${cur?';font-weight:800;background:color-mix(in srgb,var(--hot) 10%,var(--bg))':''}" title="Pulsa para aplicar ${p.d} mm"><td class="tl">${p.d} mm${cur?' · actual':''}</td><td>${nf(p.U,3)}</td><td>${dU==null?'–':'−'+nf(dU,3)}</td><td>${U00>0?nf((1-p.U/U00)*100,0)+' %':'–'}</td><td class="${p.uok?'g':'r'}">${p.uok?'✓':'✗'}</td></tr>`}).join('');
-  return`<div class="scroll" style="max-height:330px;overflow-y:auto"><table><thead><tr><th class="tl">Espesor</th><th>U W/m²K</th><th>Mejora por +10 mm</th><th>Mejora total</th><th>Cumple</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="sm mut" style="margin:6px 0 0">«Mejora total» respecto a la capa con 0 mm. Pulsa una fila para poner ese espesor en la capa.</p>`
+    return`<tr ${attr}="${p.d}" style="cursor:pointer${cur?';font-weight:800;background:color-mix(in srgb,var(--vap) 16%,var(--bg))':!p.uok?';background:color-mix(in srgb,var(--bad) 10%,var(--bg))':''}" title="Pulsa para aplicar ${p.d} mm"><td class="tl">${p.d} mm${cur?' · actual':''}</td><td>${nf(p.U,3)}</td><td>${dU==null?'–':'−'+nf(dU,3)}</td><td>${U00>0?nf((1-p.U/U00)*100,0)+' %':'–'}</td><td>${C00!=null&&p.cost!=null?'+'+nf(p.cost-C00,0):'–'}</td><td class="${p.uok?'g':'r'}">${p.uok?'✓':'✗'}</td></tr>`}).join('');
+  return`<div class="scroll" style="max-height:330px;overflow-y:auto"><table class="swt"><thead><tr><th class="tl">Espesor</th><th>U W/m²K</th><th>Mejora +10 mm</th><th>Mejora total</th><th>Coste extra €/m²</th><th>Cumple</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="sm mut" style="margin:6px 0 0">«Mejora total» y «Coste extra» respecto a la capa con 0 mm (coste orientativo, solo material). Pulsa una fila para poner ese espesor en la capa.</p>`
 }
 $('#sec').addEventListener('click',e=>{const g=e.target.closest('.lyr');if(!g)return;S.sel=+g.dataset.i;render(true);openPop(S.sel,e)});
 // ---- editor de espesor sobre el dibujo
@@ -3034,6 +3042,25 @@ function m0SheetHTML(){const cfg=S.m0.cfg;
     </div>
     <div style="clear:both;margin-top:18px;padding:14px 16px;background:#f4f4f2;border-radius:10px;font-size:13px">${m0Compare(A,B)}</div>
     <p style="margin-top:14px;color:#9da2a8;font-size:10.5px">Generado con Cerramientos multicapa · ${new Date().toLocaleDateString('es-ES')} · Valoración orientativa (módulo 0); el análisis completo está en «Cerramiento».</p>
+    ${m0SheetThickHTML()}
+  </div>`}
+// Segunda hoja del PDF: «Efecto del espesor» del estado reformado (gráfico y tabla cada 10 mm).
+// Los colores se fijan con variables CSS en el envoltorio para que el PDF salga igual con el tema oscuro.
+function m0SheetThickHTML(){const st=S.m0.b,cfg=S.m0.cfg;let sw=M0OPT.b;
+  if(!sw){try{if(st.optk==null||st.optk<0)return'';sw=sweepThickness(st.layers,st.optk,m0ToLayers,{tipo:cfg.tipo,clim:clima(cfg.prov,cfg.alt),hig:+cfg.hig},{})}catch(e){return''}}
+  if(!sw||!sw.pts.length)return'';
+  const m=MATS[st.layers[sw.idx].id]||{n:'capa'},n=cfg.tipo==='suelo'?st.layers.length-sw.idx:sw.idx+1;
+  const U00=sw.pts[0].U,C00=sw.pts[0].cost,td='padding:3px 5px;border-bottom:1px solid #ddd;text-align:right;white-space:nowrap',th='padding:3px 6px;border-bottom:1.5px solid #16181b;text-align:right;color:#555;font-weight:600;vertical-align:bottom;position:static;white-space:normal;line-height:1.2;background:none';
+  const rows=sw.pts.map((p,i)=>{const cur=Math.abs(p.d-sw.d0)<5,dU=i?sw.pts[i-1].U-p.U:null;
+    return `<tr style="${cur?'background:#dce7f8;font-weight:800':!p.uok?'background:#fbe3e3':''}"><td style="${td};text-align:left">${p.d} mm${cur?' · actual':''}</td><td style="${td}">${nf(p.U,3)}</td><td style="${td}">${dU==null?'–':'−'+nf(dU,3)}</td><td style="${td}">${U00>0?nf((1-p.U/U00)*100,0)+' %':'–'}</td><td style="${td}">${C00!=null&&p.cost!=null?'+'+nf(p.cost-C00,0):'–'}</td><td style="${td};color:${p.uok?'#1d7f46':'#c62828'};font-weight:700">${p.uok?'✓':'✗'}</td></tr>`}).join('');
+  return `<div style="page-break-before:always;break-before:page;--bg:#fff;--ink:#16181b;--mut:#62666c;--line:#d9dade;--bad:#c62828;--ok:#1d7f46;--hot:#d23a1e;--vap:#1f5fd6;padding-top:4px">
+    <h2 style="margin:0 0 4px;font-size:21px">Efecto del espesor · estado reformado</h2>
+    <p style="margin:0 0 14px;color:#62666c;font-size:12.5px">Capa ${n}: ${esc(m.n)} · transmitancia U de la solución con esa capa de 0 a ${sw.pts[sw.pts.length-1].d} mm, cada 10 mm · espesor actual ${nf(sw.d0,0)} mm · U límite ${nf(sw.pts[0].ulim,2)} W/m²K</p>
+    <div style="width:100%;overflow:hidden">
+      <div style="float:left;width:47%;box-sizing:border-box">${sweepChartSVG(sw,470,320)}</div>
+      <div style="float:right;width:51%;box-sizing:border-box"><table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th style="${th};text-align:left">Espesor</th><th style="${th}">U W/m²K</th><th style="${th}">Mejora +10 mm</th><th style="${th}">Mejora total</th><th style="${th}">Coste extra €/m²</th><th style="${th}">Cumple</th></tr></thead><tbody>${rows}</tbody></table></div>
+    </div>
+    <p style="clear:both;margin-top:10px;color:#62666c;font-size:10.5px">Rosa: no cumple la U límite · azul: espesor actual. «Mejora total» y «Coste extra» respecto a la capa con 0 mm (coste orientativo, solo material).</p>
   </div>`}
 function m0DocName(){const t=TIPOS[S.m0.cfg.tipo].n.split(' ')[0].split('/')[0];return `Comparador ${t} actual y reformado`.replace(/[^\wáéíóúñÁÉÍÓÚÑ -]/g,'').trim()}
 $('#m0pdf').addEventListener('click',async()=>{toast('Preparando el PDF…');
