@@ -275,8 +275,8 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
 .m0col h3{margin:0 0 10px}
 .m0ctrls{margin-bottom:10px}
 .m0ctrls:empty{margin-bottom:0}
-.m0tpl{margin-bottom:10px}
-.m0tpl select{width:100%}
+.m0tpl{margin-bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.m0tpl select{width:auto;max-width:50%}
 .m0stack{display:grid;gap:6px;margin-bottom:10px;align-content:start}
 .m0fig{height:240px;margin:12px 0}
 .m0lay{display:grid;grid-template-columns:34px minmax(0,1fr) 92px auto;gap:6px;align-items:center;padding:6px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
@@ -333,30 +333,20 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
     </div>
     <div class="m0col" data-side="b">
       <h3>Estado reformado</h3>
-      <div class="m0tpl"><select id="m0tpl_b"><option value="">Cargar plantilla…</option></select></div>
-      <div class="m0ctrls">
-        <div class="btns" style="margin-bottom:10px"><button id="m0copy">↩ Partir del estado actual</button></div>
-        <div class="m0tpl" style="margin-bottom:0"><select id="m0instype" aria-label="Tipo de mejora de aislamiento"></select><button id="m0insul" class="pri">+ Añadir aislamiento</button></div>
-      </div>
+      <div class="m0tpl"><select id="m0tpl_b"><option value="">Cargar plantilla…</option></select><button id="m0copy">↩ Partir del estado actual</button><select id="m0instype" aria-label="Tipo de mejora de aislamiento"></select><button id="m0insul" class="pri">+ Añadir aislamiento</button></div>
+      <div class="m0ctrls"></div>
       <div class="m0stack" id="m0stack_b"></div>
       <div class="btns"><button id="m0add_b">+ Añadir capa</button></div>
       <div class="fig m0fig" id="m0sec_b" aria-label="Sección con temperatura y condensación del estado reformado"></div>
       <div class="m0res" id="m0res_b"></div>
     </div>
   </div>
-  <h3 style="margin-top:26px">Optimizar espesor</h3>
-  <p class="sm mut">Varía el espesor de una capa de cada solución y mira cómo mejora la transmitancia y sube el coste estimado, con el punto a partir del cual añadir más espesor ya mejora poco por cada € que cuesta.</p>
-  <div class="m0grid">
-    <div>
-      <div class="m0tpl"><select id="m0optk_a" aria-label="Capa a variar, estado actual"></select></div>
-      <div class="fig" id="m0optfig_a" style="height:230px;margin-top:8px"></div>
-      <div id="m0optres_a" style="margin-top:10px"></div>
-    </div>
-    <div>
-      <div class="m0tpl"><select id="m0optk_b" aria-label="Capa a variar, estado reformado"></select></div>
-      <div class="fig" id="m0optfig_b" style="height:230px;margin-top:8px"></div>
-      <div id="m0optres_b" style="margin-top:10px"></div>
-    </div>
+  <h3 style="margin-top:26px">Efecto del espesor</h3>
+  <p class="sm mut">Elige una capa del estado reformado y mira cómo cambia la transmitancia U si su espesor va de 0 a 200 mm, en pasos de 10 mm.</p>
+  <div class="m0tpl"><select id="m0optk_b" aria-label="Capa a variar, estado reformado"></select></div>
+  <div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start">
+    <div class="fig" id="m0optfig_b" style="height:300px"></div>
+    <div id="m0optres_b"></div>
   </div>
   <div class="m0compare" id="m0compare"></div>
   <div class="btns" style="margin-top:14px"><button id="m0pdf">⬇ Exportar PDF (ambas soluciones)</button></div>
@@ -522,8 +512,8 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
 </div></section>
 
 <section class="band sep"><div class="wrap">
-  <h2>Optimizar espesor</h2>
-  <p class="mut sm">Varía el espesor de una capa y mira cómo mejoran la transmitancia y sube el coste estimado. Se marca el punto a partir del cual añadir más espesor ya mejora cada vez menos por cada € que cuesta.</p>
+  <h2>Efecto del espesor</h2>
+  <p class="mut sm">Elige una capa y mira cómo cambia la transmitancia U si su espesor va de 0 a 200 mm, en pasos de 10 mm.</p>
   <div class="form" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:4px">
     <label>Capa a variar<select id="optk"></select></label>
   </div>
@@ -2207,33 +2197,16 @@ function summer(R,ori,alpha,canarias,ti=25){const sd=solDay(R.zonaFull,canarias)
   const qs=sa.map(v=>U*(v-ti));const imax=a=>a.indexOf(Math.max(...a));
   return{sd,sa,te:sd.T,q,qs,ti,a0,shaded,peak:Math.max(...q),peakH:imax(q)+1,peakS:Math.max(...qs),peakSH:imax(qs)+1,day:q.reduce((a,b)=>a+Math.max(b,0),0),saMax:Math.max(...sa)}}
 
-// ===== Optimizador de espesor: barrido de una capa y punto de equilibrio coste/prestación =====
-// rawLayers: lista "cruda" de capas (p.ej. S.layers o las de Módulo 0), con {id,d,...}.
-// idx: índice de la capa cuyo espesor se varía.
-// toLayersFn: convierte esa lista cruda en el formato interno del motor (toLayers o m0ToLayers).
-// opt: {tipo,clim,hig} igual que para analyze().
-// range: {dmin,dmax,step} opcional; por defecto barre de 1 mm a 3× el espesor actual (mín. 300 mm).
+// ===== Efecto del espesor: U de la solución variando el espesor de una capa en pasos fijos =====
+// rawLayers: lista "cruda" de capas ({id,d,...}); idx: capa que se varía; toLayersFn: toLayers o m0ToLayers.
+// Por defecto de 0 a 200 mm cada 10 mm (si la capa ya pasa de 200 mm, se alarga hasta su espesor).
 function sweepThickness(rawLayers,idx,toLayersFn,opt,range){
-  const d0=+rawLayers[idx].d||0;
-  const dmax=(range&&range.dmax)||Math.max(300,Math.ceil(d0*3/10)*10,d0+20);
-  const dmin=(range&&range.dmin)??1;
-  const step=(range&&range.step)||Math.max(2,Math.round((dmax-dmin)/36/2)*2);
-  const calcAt=d=>{const rl=rawLayers.map((l,i)=>i===idx?{...l,d}:l);try{return analyze(toLayersFn(rl),opt)}catch(e){return null}};
-  const ds=[];for(let d=dmin;d<dmax-1e-6;d+=step)ds.push(Math.round(d*10)/10);ds.push(Math.round(dmax*10)/10);
-  if(!ds.some(d=>Math.abs(d-d0)<1e-6))ds.push(d0);
-  ds.sort((a,b)=>a-b);
-  const pts=ds.map(d=>{const r=calcAt(d);return r&&{d,U:r.U,uok:r.uok,ulim:r.ulim,cost:r.tot.cost}}).filter(Boolean);
-  return{pts,knee:elbowPoint(pts),d0,idx}
-}
-// Punto de "retorno decreciente": el más alejado de la recta que une el primer y el último punto
-// en el plano (coste, U). A partir de ahí cada € adicional ya mejora cada vez menos la transmitancia.
-function elbowPoint(pts){
-  if(pts.length<3)return pts[pts.length-1]||null;
-  const a=pts[0],b=pts[pts.length-1];
-  const dx=b.cost-a.cost,dy=b.U-a.U,len=Math.hypot(dx,dy)||1;
-  let best=a,bd=-1;
-  pts.forEach(p=>{const dist=Math.abs((p.cost-a.cost)*dy-(p.U-a.U)*dx)/len;if(dist>bd){bd=dist;best=p}});
-  return best
+  const d0=+rawLayers[idx].d||0,step=(range&&range.step)||10,dmin=(range&&range.dmin)??0;
+  const dmax=(range&&range.dmax)||Math.max(200,Math.ceil(d0/step)*step);
+  const calcAt=d=>{const rl=d>0?rawLayers.map((l,i)=>i===idx?{...l,d}:l):rawLayers.filter((l,i)=>i!==idx);try{return analyze(toLayersFn(rl),opt)}catch(e){return null}};
+  const pts=[];for(let d=dmin;d<=dmax+1e-6;d+=step){const r=calcAt(d);if(r&&isFinite(r.U))pts.push({d,U:r.U,uok:r.uok,ulim:r.ulim})}
+  const r0=calcAt(d0);
+  return{pts,d0,idx,U0:r0?r0.U:null,uok0:r0?r0.uok:null}
 }
 // ===== Campo 2D por volúmenes finitos (UNE-EN ISO 10211) =====
 // grid: xs, ys líneas de malla (m). cellFn(x,y) -> {lam, id} | {air:'e'|'i'} | null (fuera, adiabático)
@@ -2614,45 +2587,31 @@ function drawSec(){const box=$('#sec');const W=box.clientWidth,H=box.clientHeigh
 }
 const roS=new ResizeObserver(()=>{drawSec();drawGl();drawWave()});
 
-// ---- Optimizador de espesor: gráfico espesor → U (eje izq.) y coste (eje der.), compartido
-// entre Módulo 3 (Cerramiento) y Módulo 0 (Comparador).
+// ---- Efecto del espesor: gráfico espesor → U y tabla cada 10 mm (Módulo 3 y Módulo 0)
 function sweepChartSVG(sweep,W,H){
-  const{pts,knee,d0}=sweep;if(!pts.length)return'';
-  const mL=46,mR=56,mT=22,mB=26;
-  const x0=pts[0].d,x1=pts[pts.length-1].d;
-  const Us=pts.map(p=>p.U),Cs=pts.map(p=>p.cost),ulim=pts[0].ulim;
-  const u0=Math.min(...Us,ulim||Infinity)*.9,u1=Math.max(...Us)*1.04;
-  const c0=0,c1=Math.max(...Cs)*1.08||1;
-  const X=d=>mL+(W-mL-mR)*(d-x0)/((x1-x0)||1);
-  const YU=u=>mT+(H-mT-mB)*(1-(u-u0)/((u1-u0)||1));
-  const YC=c=>mT+(H-mT-mB)*(1-(c-c0)/((c1-c0)||1));
+  const{pts,d0}=sweep;if(!pts.length)return'';
+  const mL=46,mR=14,mT=22,mB=30;
+  const x0=pts[0].d,x1=pts[pts.length-1].d,ulim=pts[0].ulim;
+  const Us=pts.map(p=>p.U),u0=0,u1=Math.max(...Us,ulim||0)*1.06;
+  const X=d=>mL+(W-mL-mR)*(d-x0)/((x1-x0)||1),Y=u=>mT+(H-mT-mB)*(1-(u-u0)/((u1-u0)||1));
   let s='';
-  const nt=4;
-  for(let i=0;i<=nt;i++){const d=x0+(x1-x0)*i/nt,x=X(d);
-    s+=`<line x1="${x}" x2="${x}" y1="${mT}" y2="${H-mB}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${x}" y="${H-9}" text-anchor="middle" font-size="11" fill="var(--mut)">${Math.round(d)}</text>`}
+  pts.forEach(p=>{if(p.d%50===0){const x=X(p.d);s+=`<line x1="${x}" x2="${x}" y1="${mT}" y2="${H-mB}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${x}" y="${H-13}" text-anchor="middle" font-size="11" fill="var(--mut)">${p.d}</text>`}});
   s+=`<text x="${(mL+W-mR)/2}" y="${H-1}" text-anchor="middle" font-size="10" fill="var(--mut)">Espesor de la capa (mm)</text>`;
-  for(let i=0;i<=3;i++){const u=u0+(u1-u0)*i/3,y=YU(u);s+=`<text x="${mL-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--ink)">${nf(u,2)}</text>`}
-  s+=`<text x="2" y="${mT-8}" font-size="11" fill="var(--ink)" font-weight="700">U (W/m²K)</text>`;
-  for(let i=0;i<=3;i++){const c=c0+(c1-c0)*i/3,y=YC(c);s+=`<text x="${W-mR+6}" y="${y+4}" font-size="11" fill="var(--vap)">${nf(c,0)}</text>`}
-  s+=`<text x="${W-2}" y="${mT-8}" text-anchor="end" font-size="11" fill="var(--vap)" font-weight="700">Coste €/m²</text>`;
-  if(ulim>=u0&&ulim<=u1){const y=YU(ulim);s+=`<line x1="${mL}" x2="${W-mR}" y1="${y}" y2="${y}" stroke="var(--bad)" stroke-dasharray="5 3"/><text x="${mL+4}" y="${y-5}" font-size="10" fill="var(--bad)">límite normativo ${nf(ulim,2)}</text>`}
-  s+=`<polyline points="${pts.map(p=>X(p.d)+','+YU(p.U)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
-  s+=`<polyline points="${pts.map(p=>X(p.d)+','+YC(p.cost)).join(' ')}" fill="none" stroke="var(--vap)" stroke-width="2" stroke-dasharray="6 4"/>`;
-  const xd0=X(d0);
-  s+=`<line x1="${xd0}" x2="${xd0}" y1="${mT}" y2="${H-mB}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="1 3"/><text x="${xd0}" y="${mT-8}" text-anchor="middle" font-size="10" fill="var(--ink)" font-weight="700">actual</text>`;
-  if(knee&&Math.abs(knee.d-d0)>Math.max(2,(x1-x0)*.01)){const xk=X(knee.d);
-    s+=`<line x1="${xk}" x2="${xk}" y1="${mT}" y2="${H-mB}" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 2"/><text x="${xk}" y="${H-mB+16}" text-anchor="middle" font-size="10" fill="var(--warn)" font-weight="700">⚖ equilibrio</text>`}
-  return`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Espesor frente a transmitancia y coste">${s}</svg>`
+  for(let i=0;i<=4;i++){const u=u0+(u1-u0)*i/4,y=Y(u);s+=`<line x1="${mL}" x2="${W-mR}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="2 4"/><text x="${mL-6}" y="${y+4}" text-anchor="end" font-size="11">${nf(u,2)}</text>`}
+  s+=`<text x="2" y="${mT-8}" font-size="11" font-weight="700">U (W/m²K)</text>`;
+  if(ulim&&ulim<=u1){const y=Y(ulim);s+=`<line x1="${mL}" x2="${W-mR}" y1="${y}" y2="${y}" stroke="var(--bad)" stroke-dasharray="5 3"/><text x="${W-mR-4}" y="${y-5}" text-anchor="end" font-size="10" fill="var(--bad)">límite ${nf(ulim,2)}</text>`}
+  s+=`<polyline points="${pts.map(p=>X(p.d)+','+Y(p.U)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.2"/>`;
+  pts.forEach(p=>{s+=`<circle cx="${X(p.d)}" cy="${Y(p.U)}" r="3" fill="${p.uok?'var(--ok)':'var(--bad)'}"><title>${p.d} mm · U ${nf(p.U,3)} W/m²K</title></circle>`});
+  if(d0>=x0&&d0<=x1){const x=X(d0);s+=`<line x1="${x}" x2="${x}" y1="${mT}" y2="${H-mB}" stroke="var(--hot)" stroke-width="1.5" stroke-dasharray="1 3"/><text x="${x}" y="${mT-8}" text-anchor="${x>W-mR-40?'end':x<mL+40?'start':'middle'}" font-size="10" fill="var(--hot)" font-weight="700">actual ${nf(d0,0)}</text>`}
+  return`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Transmitancia según el espesor de la capa">${s}</svg>`
 }
-function sweepCard(cls,l,v,u,s){return`<div class="k ${cls}"><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div><div class="s">${cls?'<span class="dot"></span>':''}${s}</div></div>`}
-function sweepSummaryHTML(sweep){
-  const{pts,knee,d0}=sweep;
-  const cur=pts.reduce((best,p)=>Math.abs(p.d-d0)<Math.abs(best.d-d0)?p:best,pts[0]);
-  const minOk=pts.find(p=>p.uok);
-  let h=sweepCard(cur.uok?'ok':'bad','Espesor actual',nf(cur.d,cur.d<10?1:0),'mm',(cur.uok?'Cumple':'No cumple')+` · U ${nf(cur.U,3)} · ${nf(cur.cost,0)} €/m²`);
-  if(knee)h+=sweepCard('warn','Punto de equilibrio',nf(knee.d,knee.d<10?1:0),'mm',`U ${nf(knee.U,3)} · ${nf(knee.cost,0)} €/m² · a partir de aquí cada cm más ya mejora poco por cada € que cuesta`);
-  if(minOk&&!cur.uok)h+=sweepCard('ok','Mínimo que cumple la normativa',nf(minOk.d,minOk.d<10?1:0),'mm',`U ${nf(minOk.U,3)} · ${nf(minOk.cost,0)} €/m²`);
-  return`<div class="grid2">${h}</div>`
+// Tabla cada 10 mm: U, mejora respecto al paso anterior y cumplimiento. Cada fila se puede pulsar para aplicar ese espesor.
+function sweepTableHTML(sweep,attr){
+  const{pts,d0}=sweep;if(!pts.length)return'';const U00=pts[0].U;
+  const rows=pts.map((p,i)=>{const dU=i?pts[i-1].U-p.U:null,cur=Math.abs(p.d-d0)<5;
+    return`<tr ${attr}="${p.d}" style="cursor:pointer${cur?';font-weight:800;background:color-mix(in srgb,var(--hot) 10%,var(--bg))':''}" title="Pulsa para aplicar ${p.d} mm"><td class="tl">${p.d} mm${cur?' · actual':''}</td><td>${nf(p.U,3)}</td><td>${dU==null?'–':'−'+nf(dU,3)}</td><td>${U00>0?nf((1-p.U/U00)*100,0)+' %':'–'}</td><td class="${p.uok?'g':'r'}">${p.uok?'✓':'✗'}</td></tr>`}).join('');
+  return`<div class="scroll" style="max-height:330px;overflow-y:auto"><table><thead><tr><th class="tl">Espesor</th><th>U W/m²K</th><th>Mejora por +10 mm</th><th>Mejora total</th><th>Cumple</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="sm mut" style="margin:6px 0 0">«Mejora total» respecto a la capa con 0 mm. Pulsa una fila para poner ese espesor en la capa.</p>`
 }
 $('#sec').addEventListener('click',e=>{const g=e.target.closest('.lyr');if(!g)return;S.sel=+g.dataset.i;render(true);openPop(S.sel,e)});
 // ---- editor de espesor sobre el dibujo
@@ -2989,8 +2948,8 @@ function m0(){m0Init();const cfg=S.m0.cfg;
   $('#m0res_a').innerHTML=A.html;$('#m0res_b').innerHTML=B.html;
   m0DrawSec('a',A.r,cfg.mo);m0DrawSec('b',B.r,cfg.mo);
   m0roS.observe($('#m0sec_a'));m0roS.observe($('#m0sec_b'));
-  m0OptUI('a');m0OptUI('b');
-  m0roOpt.observe($('#m0optfig_a'));m0roOpt.observe($('#m0optfig_b'));
+  m0OptUI('b');
+  m0roOpt.observe($('#m0optfig_b'));
   $('#m0compare').innerHTML=m0Compare(A.r,B.r);
   store.set('mc.state',S)}
 function m0Commit(){store.set('mc.state',S);m0()}
@@ -2998,7 +2957,7 @@ function m0Commit(){store.set('mc.state',S);m0()}
 // ---- Optimizador de espesor (una capa por lado)
 let M0OPT={a:null,b:null};
 function m0OptUI(side){const st=S.m0[side],cfg=S.m0.cfg;
-  const opts=st.layers.map((l,i)=>MATS[l.id]&&MATS[l.id].t!=='s'?`<option value="${i}">${i+1}. ${esc(MATS[l.id].n)}</option>`:'').join('');
+  const opts=st.layers.map((l,i)=>MATS[l.id]&&MATS[l.id].t!=='s'?`<option value="${i}">${cfg.tipo==='suelo'?st.layers.length-i:i+1}. ${esc(MATS[l.id].n)}</option>`:'').join('');
   $('#m0optk_'+side).innerHTML=opts;
   if(st.optk==null||st.optk<0||!st.layers[st.optk]||!MATS[st.layers[st.optk].id]||MATS[st.layers[st.optk].id].t==='s'){
     let r;try{r=m0Calc(cfg,st.layers)}catch(e){r=null}
@@ -3011,13 +2970,12 @@ function m0OptUI(side){const st=S.m0[side],cfg=S.m0.cfg;
   const sweep=sweepThickness(st.layers,st.optk,m0ToLayers,opt,{});
   M0OPT[side]=sweep;
   const W=$('#m0optfig_'+side).clientWidth||400;
-  $('#m0optfig_'+side).innerHTML=sweepChartSVG(sweep,W,230);
-  const far=sweep.knee&&Math.abs(sweep.knee.d-sweep.d0)>1;
-  $('#m0optres_'+side).innerHTML=sweepSummaryHTML(sweep)+(far?`<button data-m0optapply="${side}" style="margin-top:10px">Aplicar espesor de equilibrio (${nf(sweep.knee.d,sweep.knee.d<10?1:0)} mm)</button>`:'')}
-const m0roOpt=new ResizeObserver(()=>{if(cur==='modulo0'&&S.m0)['a','b'].forEach(side=>m0OptUI(side))});
-['a','b'].forEach(side=>{
+  $('#m0optfig_'+side).innerHTML=sweepChartSVG(sweep,W,300);
+  $('#m0optres_'+side).innerHTML=sweepTableHTML(sweep,'data-m0optd')}
+const m0roOpt=new ResizeObserver(()=>{if(cur==='modulo0'&&S.m0)m0OptUI('b')});
+['b'].forEach(side=>{
   $('#m0optk_'+side).addEventListener('change',e=>{S.m0[side].optk=+e.target.value;m0Commit()});
-  $('#m0optres_'+side).addEventListener('click',e=>{const b=e.target.closest('[data-m0optapply]');if(!b)return;const sv=M0OPT[b.dataset.m0optapply];if(!sv||!sv.knee)return;S.m0[b.dataset.m0optapply].layers[sv.idx].d=sv.knee.d;m0Commit();toast('Espesor aplicado')})});
+  $('#m0optres_'+side).addEventListener('click',e=>{const tr=e.target.closest('[data-m0optd]');const sv=M0OPT[side];if(!tr||!sv)return;const d=+tr.dataset.m0optd;S.m0[side].layers[sv.idx].d=d;m0Commit();toast(`Capa a ${d} mm`)})});
 $('#m0tipo').addEventListener('change',e=>{S.m0.cfg.tipo=e.target.value;const base=BASES[S.m0.cfg.tipo][0];S.m0.a.layers=JSON.parse(JSON.stringify(base.layers));S.m0.b.layers=m0AddInsul(base.layers,S.m0.cfg.tipo);m0Commit()});
 $('#m0prov').addEventListener('change',e=>{S.m0.cfg.prov=e.target.value;S.m0.cfg.alt=PROV[S.m0.cfg.prov][1];m0Commit()});
 $('#m0alt').addEventListener('change',e=>{S.m0.cfg.alt=Math.max(0,Math.min(3500,+e.target.value||0));m0Commit()});
@@ -3141,11 +3099,10 @@ function optUI(){
   OPT=sweepThickness(S.layers,S.opt.k,ls=>toLayers({layers:ls}),opt,{});
   const W=$('#optfig').clientWidth||600;
   $('#optfig').innerHTML=sweepChartSVG(OPT,W,260);
-  const far=OPT.knee&&Math.abs(OPT.knee.d-OPT.d0)>1;
-  $('#optres').innerHTML=sweepSummaryHTML(OPT)+(far?`<button id="optapply" style="margin-top:10px">Aplicar espesor de equilibrio (${nf(OPT.knee.d,OPT.knee.d<10?1:0)} mm)</button>`:'');
+  $('#optres').innerHTML=sweepTableHTML(OPT,'data-optd');
 }
 $('#optk').addEventListener('change',e=>{S.opt.k=+e.target.value;store.set('mc.state',S);optUI()});
-$('#optres').addEventListener('click',e=>{if(e.target.id!=='optapply'||!OPT||!OPT.knee)return;commit(()=>{S.layers[OPT.idx].d=OPT.knee.d});toast('Espesor aplicado · Ctrl+Z para deshacer')});
+$('#optres').addEventListener('click',e=>{const tr=e.target.closest('[data-optd]');if(!tr||!OPT)return;const d=+tr.dataset.optd;commit(()=>{S.layers[OPT.idx].d=d});toast(`Capa a ${d} mm · Ctrl+Z para deshacer`)});
 new ResizeObserver(()=>{if(cur==='cerramiento')optUI()}).observe($('#optfig'));
 
 // ===== Navegación =====
