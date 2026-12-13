@@ -371,6 +371,10 @@ details.fold{border:0;padding:0;margin:0;border-radius:0}details.fold>summary{mi
       <fieldset><legend>Proyecto</legend><div class="form" style="grid-template-columns:minmax(0,1fr)">
         <label>Nombre del proyecto<input id="p_proj" placeholder="p. ej. 12 viviendas en Getafe"></label></div></fieldset>
       <fieldset><legend>Ubicación</legend><div class="form" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <label style="grid-column:1/-1">Dirección del inmueble (opcional)
+          <span class="altrow"><input id="p_dir" placeholder="p. ej. Calle Mayor 10, Alcobendas" style="flex:1"><button type="button" id="p_dirgo">Buscar altitud</button></span></label>
+        <p class="mut sm" style="grid-column:1/-1;margin:-4px 0 0">Busca la dirección exacta (calle y número) y, si la encuentra, rellena la altitud, y el municipio y la provincia si están vacíos. Usa servicios públicos externos (OpenStreetMap y Open-Meteo); revisa siempre el resultado.</p>
+        <p class="sm" id="p_dirmsg" style="grid-column:1/-1;margin:2px 0 0"></p>
         <label>Provincia<select id="prov"></select></label>
         <label>Municipio<input id="mun" placeholder="p. ej. Alcobendas"></label>
         <label style="grid-column:1/-1">Altitud del emplazamiento: <b id="altv"></b>
@@ -2884,15 +2888,19 @@ function m0TplOptions(tipo){return '<option value="">Cargar plantilla…</option
   `<optgroup label="Sin aislar (estado actual típico)">${BASES[tipo].map(b=>`<option value="base:${b.id}">${esc(b.name)}</option>`).join('')}</optgroup>`+
   `<optgroup label="Solución mejorada (catálogo)">${CATALOG.filter(c=>c.tipo===tipo).map(c=>`<option value="cat:${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>`}
 function m0StackHTML(side){const st=S.m0[side];
-  return st.layers.map((l,i)=>{const m=MATS[l.id]||MATS.mw;
+  // En forjados (tipo "suelo") se numera desde arriba: la capa 1 es la más interior (la de arriba
+  // en la sección horizontal) y la última es la más exterior (abajo del todo), como se lee un corte
+  // de suelo real. En muro/cubierta se numera en el orden normal, capa 1 = la más exterior.
+  const suelo=S.m0.cfg.tipo==='suelo';
+  return st.layers.map((l,i)=>{const m=MATS[l.id]||MATS.mw,n=suelo?st.layers.length-i:i+1;
     return `<div class="m0lay" data-i="${i}">
-      <span class="sw" style="background:${HC[m.h]||'#ddd'}">${i+1}</span>
-      <select data-k="id" aria-label="Material capa ${i+1}">${matOptions(l.id)}</select>
-      <span class="dmm"><input data-k="d" type="number" inputmode="decimal" min="0" step="${m.t==='s'?0.1:5}" value="${l.d}" aria-label="Espesor capa ${i+1}"><span>mm</span></span>
+      <span class="sw" style="background:${HC[m.h]||'#ddd'}">${n}</span>
+      <select data-k="id" aria-label="Material capa ${n}">${matOptions(l.id)}</select>
+      <span class="dmm"><input data-k="d" type="number" inputmode="decimal" min="0" step="${m.t==='s'?0.1:5}" value="${l.d}" aria-label="Espesor capa ${n}"><span>mm</span></span>
       <span class="btns">
         <button class="ic" data-a="up" ${i===0?'disabled':''} title="Hacia el exterior" aria-label="Subir">↑</button>
         <button class="ic" data-a="dn" ${i===st.layers.length-1?'disabled':''} title="Hacia el interior" aria-label="Bajar">↓</button>
-        <button class="ic" data-a="del" title="Quitar capa" aria-label="Quitar capa ${i+1}">✕</button>
+        <button class="ic" data-a="del" title="Quitar capa" aria-label="Quitar capa ${n}">✕</button>
       </span></div>`}).join('')}
 function m0CardHTML(side){const cfg=S.m0.cfg,st=S.m0[side];
   let r;try{r=m0Calc(cfg,st.layers)}catch(e){return{r:null,html:'<div class="empty">Añade al menos una capa para calcular.</div>'}}
@@ -2924,7 +2932,7 @@ function m0SecSVG(r,mo,W,H,tipo){
       s+=`<g opacity="${x.on?1:.45}"><rect x="${PH}" y="${yT}" width="${W-2*PH}" height="${h}" fill="${c}"/>`+(PAT[m.h]?`<rect x="${PH}" y="${yT}" width="${W-2*PH}" height="${h}" fill="url(#p_${m.h})"/>`:'')+
         (m.t==='s'?`<line x1="${PH}" x2="${W-PH}" y1="${yT+h/2}" y2="${yT+h/2}" stroke="${c}" stroke-width="${Math.min(4,h)}"/>`:'')+
         `<rect x="${PH}" y="${yT}" width="${W-2*PH}" height="${h}" fill="transparent" stroke="#16181b" stroke-opacity=".35" stroke-width="1"/>`+
-        (h>=14?`<text x="${PH-9}" y="${yT+h/2+4}" text-anchor="end" font-size="11" font-weight="700">${i+1}</text>`:'')+'</g>'});
+        (h>=14?`<text x="${PH-9}" y="${yT+h/2+4}" text-anchor="end" font-size="11" font-weight="700">${rows.length-i}</text>`:'')+'</g>'});
     const tp=[[X(P.te),H-PV*.25]];if(off>0)tp.push([X(P.te),yBound[0]],[X(P.te),yBound[off]]);P.th.forEach((t,k)=>tp.push([X(t),yi(k)]));tp.push([X(r.thi),PV*.25]);
     s+=`<polyline points="${tp.map(([x,y])=>x+','+y).join(' ')}" fill="none" stroke="var(--hot)" stroke-width="2.5" stroke-linejoin="round"/>`;
     if(pk){const dp=[[X(dew(P.pe)),H-PV*.25]];if(off>0)dp.push([X(dew(P.pe)),yBound[off]]);pk.forEach((p,k)=>dp.push([X(dew(p)),yi(k)]));dp.push([X(dew(r.pi)),PV*.25]);
@@ -3031,7 +3039,7 @@ $('#m0insul').addEventListener('click',()=>{const i=+($('#m0instype').value||0),
 // ---- exportar PDF (horizontal, color, las dos soluciones)
 function m0LayersTableHTML(st){return `<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin:8px 0">
   <thead><tr><th style="text-align:left;border-bottom:1.5px solid #16181b;padding:3px 4px">#</th><th style="text-align:left;border-bottom:1.5px solid #16181b;padding:3px 4px">Material</th><th style="text-align:right;border-bottom:1.5px solid #16181b;padding:3px 4px">Espesor</th></tr></thead>
-  <tbody>${st.layers.map((l,i)=>{const m=MATS[l.id]||MATS.mw;return `<tr><td style="padding:3px 4px;border-bottom:1px solid #ddd">${i+1}</td><td style="padding:3px 4px;border-bottom:1px solid #ddd">${esc(m.n)}</td><td style="text-align:right;padding:3px 4px;border-bottom:1px solid #ddd">${nf(l.d,l.d<2?1:0)} mm</td></tr>`}).join('')}</tbody></table>`}
+  <tbody>${st.layers.map((l,i)=>{const m=MATS[l.id]||MATS.mw,n=S.m0.cfg.tipo==='suelo'?st.layers.length-i:i+1;return `<tr><td style="padding:3px 4px;border-bottom:1px solid #ddd">${n}</td><td style="padding:3px 4px;border-bottom:1px solid #ddd">${esc(m.n)}</td><td style="text-align:right;padding:3px 4px;border-bottom:1px solid #ddd">${nf(l.d,l.d<2?1:0)} mm</td></tr>`}).join('')}</tbody></table>`}
 function m0SheetSide(side,title){const cfg=S.m0.cfg,st=S.m0[side];
   let r;try{r=m0Calc(cfg,st.layers)}catch(e){r=null}
   const card=m0CardHTML(side);
@@ -3607,6 +3615,42 @@ pv.addEventListener('change',e=>{const t=e.target,id=t.id;
   if(id==='altr'){commit(()=>{S.alt=+t.value});return}
   if(id==='p_uso'){S.ed.uso=t.value}else if(['p_V','p_Au','p_n50'].includes(id)){S.ed[id.slice(2)]=Math.max(0,+t.value||0)}else if(id==='p_fh'||id==='p_ld'){store.set('mc.state',S);render(true);return}else return;
   store.set('mc.state',S);proyecto()});
+
+// ===== Altitud a partir de la dirección exacta (geocodificación + elevación, servicios públicos) =====
+function provFromText(txt){
+  if(!txt)return null;
+  const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'');
+  const n=norm(txt);if(!n)return null;
+  const keys=Object.keys(PROV);
+  const variants=k=>{const v=[k];const c=k.split(', ');if(c.length===2)v.push(c[1]+' '+c[0]);k.split('/').forEach(p=>v.push(p));return v.map(norm)};
+  return keys.find(k=>variants(k).includes(n))||keys.find(k=>variants(k).some(v=>v.includes(n)||n.includes(v)))||null;
+}
+async function buscarAltitudPorDireccion(){
+  const q=($('#p_dir').value||'').trim(),msg=$('#p_dirmsg'),btn=$('#p_dirgo');
+  if(!q){msg.textContent='Escribe antes la dirección del inmueble.';return}
+  btn.disabled=true;const prevTxt=btn.textContent;btn.textContent='Buscando…';msg.textContent='Buscando la dirección…';
+  try{
+    const gr=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&countrycodes=es&q='+encodeURIComponent(q));
+    if(!gr.ok)throw 0;
+    const gj=await gr.json();
+    if(!gj.length){msg.textContent='No se ha encontrado esa dirección. Prueba a escribirla con más detalle (calle, número y municipio).';return}
+    const g=gj[0],lat=+g.lat,lon=+g.lon,a=g.address||{};
+    msg.textContent='Dirección encontrada, consultando la altitud…';
+    const er=await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`);
+    if(!er.ok)throw 0;
+    const ej=await er.json();
+    const alt=Math.round(ej.elevation&&ej.elevation[0]);
+    if(!Number.isFinite(alt)){msg.textContent='Se ha encontrado la dirección pero no la altitud. Puedes escribirla a mano.';return}
+    const munG=a.city||a.town||a.village||a.municipality||'';
+    const provTxt=a.province||a.state_district||a.county||a.state||'';
+    const match=provFromText(a.province)||provFromText(a.state_district)||provFromText(a.county)||provFromText(a.state);
+    commit(()=>{S.alt=Math.max(0,Math.min(3500,alt));if(munG&&!S.mun)S.mun=munG;if(match)S.prov=match});
+    msg.textContent=`Altitud detectada: ${alt} m — ${esc(g.display_name)}.`+(match?'':provTxt?` No he podido relacionar «${esc(provTxt)}» con una provincia de la lista: revisa el campo Provincia.`:'');
+  }catch(_){msg.textContent='No se ha podido consultar el servicio (sin conexión o no disponible ahora). Puedes escribir la altitud a mano.'}
+  finally{btn.disabled=false;btn.textContent=prevTxt}
+}
+$('#p_dirgo').addEventListener('click',buscarAltitudPorDireccion);
+$('#p_dir').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();buscarAltitudPorDireccion()}});
 // ===== Geometría del edificio desde DXF y soluciones por tramo =====
 const SOLPAL=['#d98262','#3c6fd8','#2e9e6a','#c98a00','#8e5cc9','#d6127e','#5b8f9a','#a0522d'];
 function solCol(src){if(!src||src==='actual')return'#16181b';if(src==='manual')return'#8a8f96';if(src==='terreno')return'#8a6f3e';const nm=src.slice(2);const i=saved.findIndex(s=>s.name===nm);return i<0?'#c62828':SOLPAL[i%SOLPAL.length]}
